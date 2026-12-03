@@ -21,6 +21,11 @@ final class PanelModel: ObservableObject {
     }
     @Published var devices: [MIDIOutputDevice] = []
     @Published var selectedDevice: MIDIEndpointRef = 0
+    @Published var alsoSendTransformedToOutput = UserDefaults.standard.bool(forKey: "alsoSendTransformedToOutput") {
+        didSet {
+            UserDefaults.standard.set(alsoSendTransformedToOutput, forKey: "alsoSendTransformedToOutput")
+        }
+    }
     @Published var channel = 1
     @Published var controllerValues = [UInt8: Double]()
     @Published private(set) var inputMessages: [MIDIMessage] = []
@@ -169,7 +174,8 @@ final class PanelModel: ObservableObject {
         guard !inputBytes.isEmpty, inputBytes.count == message.bytes.split(separator: " ").count else { return }
         let activeTransform = selectedTransform
         let transform = activeTransform ?? MIDITransform()
-        let endpoint = activeTransform == nil && hasSelectedDevice ? selectedDevice : nil
+        let shouldSendToOutput = activeTransform == nil || alsoSendTransformedToOutput
+        let endpoint = shouldSendToOutput && hasSelectedDevice ? selectedDevice : nil
         let inputOperation = inputBytes[0] & 0xF0
         let inputChannel = Int(inputBytes[0] & 0x0F)
         let inputPitch = inputBytes.count >= 2 ? Int(inputBytes[1]) : 0
@@ -667,17 +673,21 @@ struct ContentView: View {
     private var mainPanel: some View {
         VStack(spacing: 0) {
             header
+            VStack(spacing: 12) {
+                routing
+                panicButton
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 14)
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
-                    routing
                     messageMonitorSection
-                    panicButton
                     performanceSection
                     controllerSection
                     tuningSection
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 14)
+                .padding(.top, 16)
                 .padding(.bottom, 18)
             }
         }
@@ -801,7 +811,6 @@ struct ContentView: View {
                 }
             }
             if !model.transformFiles.isEmpty {
-                Divider()
                 ForEach(model.transformFiles) { file in
                     if let error = file.error {
                         Button("\(file.name) — \(error)") {}
@@ -824,10 +833,11 @@ struct ContentView: View {
                 Text("No transform files")
             }
             Divider()
+            Toggle("Also send to selected output", isOn: $model.alsoSendTransformedToOutput)
+            Divider()
             Button("Open Transform Folder…", systemImage: "folder") {
                 model.openTransformFolder()
             }
-            Divider()
             Button("Documentation", systemImage: "book") {
                 showingTransformDocumentation = true
             }
@@ -1047,7 +1057,7 @@ struct ContentView: View {
                     value: $model.fineTuning,
                     range: 0...16_383,
                     enabled: model.hasSelectedDevice,
-                    display: "\(Int(model.fineTuning))",
+                    display: "\(Int(model.fineTuning) - 8_192)",
                     reset: model.resetFineTuning,
                     changed: model.sendFineTuning,
                     stepDown: { model.stepFineTuning(-1) },
@@ -1060,7 +1070,7 @@ struct ContentView: View {
                     value: $model.coarseTuning,
                     range: 0...16_383,
                     enabled: model.hasSelectedDevice,
-                    display: "\(Int(model.coarseTuning))",
+                    display: "\(Int(model.coarseTuning / 128) - 64)",
                     reset: model.resetCoarseTuning,
                     changed: model.sendCoarseTuning,
                     stepDown: { model.stepCoarseTuning(-1) },
@@ -1311,12 +1321,6 @@ private struct TuningSlider: View {
                 in: range
             )
             .disabled(!enabled)
-            HStack {
-                Text("0").foregroundStyle(.tertiary)
-                Spacer()
-                Text("16383").foregroundStyle(.tertiary)
-            }
-            .font(.system(size: 9, design: .monospaced))
         }
         .padding(12)
     }
