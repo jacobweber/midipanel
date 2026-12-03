@@ -702,10 +702,7 @@ struct ContentView: View {
     private var mainPanel: some View {
         VStack(spacing: 0) {
             header
-            VStack(spacing: 12) {
-                routing
-                panicButton
-            }
+            routing
             .padding(.horizontal, 18)
             .padding(.top, 14)
             ScrollView(showsIndicators: false) {
@@ -755,6 +752,7 @@ struct ContentView: View {
             Text(model.hasSelectedDevice ? "Ready" : "No device")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
+            panicButton
             Button {
                 isProgramNumberFocused = false
                 model.showingSettings = true
@@ -975,20 +973,19 @@ struct ContentView: View {
         Button(action: model.panic) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
-                Text("Panic").font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Text("All Notes Off").font(.system(size: 11, weight: .medium)).opacity(0.78)
+                    .font(.system(size: 10))
+                Text("Panic").font(.system(size: 11, weight: .semibold))
             }
             .foregroundStyle(Color.red)
-            .padding(.horizontal, 14)
-            .frame(height: 42)
-            .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.red.opacity(0.2), lineWidth: 1))
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.red.opacity(0.2), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .disabled(!model.hasSelectedDevice)
         .opacity(model.hasSelectedDevice ? 1 : 0.5)
+        .accessibilityLabel("Panic")
         .help("Send All Sound Off and All Notes Off on every channel")
     }
 
