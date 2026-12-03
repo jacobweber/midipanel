@@ -125,7 +125,6 @@ final class MIDIController: ObservableObject {
         outputPort = setup.outputPort
         virtualSource = setup.virtualSource
         devices = setup.devices
-
         let status = MIDIInputPortCreate(
             client,
             "MidiPanel Monitor" as CFString,

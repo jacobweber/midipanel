@@ -411,9 +411,13 @@ final class PanelModel: ObservableObject {
     }
 
     func sendProgramChange(_ number: Int) {
-        programNumber = min(max(number, 1), 128)
+        setProgramNumber(number)
         guard hasSelectedDevice else { return }
         midi.sendProgramChange(UInt8(programNumber - 1), channel: channel, to: selectedDevice)
+    }
+
+    func setProgramNumber(_ number: Int) {
+        programNumber = min(max(number, 1), 128)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -633,6 +637,7 @@ struct ContentView: View {
     @EnvironmentObject private var model: PanelModel
     @FocusState private var isProgramNumberFocused: Bool
     @State private var programNumberFrame = CGRect.zero
+    @State private var programNumberWhenEditingBegan: Int?
     @State private var showingTransformDocumentation = false
     private let controllers: [ControllerDefinition] = [
         .init(name: "Modulation", controller: 1, symbol: "waveform.path", initialValue: 0),
@@ -657,6 +662,13 @@ struct ContentView: View {
 
     private var visibleInputMessages: [MIDIMessage] {
         model.inputMessages.filter { !model.hiddenMessageTypes.contains($0.type) }
+    }
+
+    private func sendProgramNumberIfChanged() {
+        guard let previousProgramNumber = programNumberWhenEditingBegan else { return }
+        programNumberWhenEditingBegan = model.programNumber
+        guard model.programNumber != previousProgramNumber else { return }
+        model.sendProgramChange(model.programNumber)
     }
 
     var body: some View {
@@ -1021,7 +1033,7 @@ struct ContentView: View {
                             "1",
                             value: Binding(
                                 get: { model.programNumber },
-                                set: { model.sendProgramChange($0) }
+                                set: { model.setProgramNumber($0) }
                             ),
                             format: .number
                         )
@@ -1031,6 +1043,13 @@ struct ContentView: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 52)
                         .focused($isProgramNumberFocused)
+                        .onChange(of: isProgramNumberFocused) { isFocused in
+                            if isFocused {
+                                programNumberWhenEditingBegan = model.programNumber
+                            } else {
+                                sendProgramNumberIfChanged()
+                            }
+                        }
                         .background {
                             GeometryReader { proxy in
                                 Color.clear.preference(
@@ -1040,6 +1059,10 @@ struct ContentView: View {
                             }
                         }
                         .disabled(!model.hasSelectedDevice)
+                        .onSubmit {
+                            sendProgramNumberIfChanged()
+                        }
+                        .help("Press Return or click away to send this program change")
                         .accessibilityLabel("Program number, 1 to 128")
 
                         Button {
