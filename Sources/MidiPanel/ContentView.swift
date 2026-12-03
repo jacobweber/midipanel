@@ -7,26 +7,12 @@ import SwiftUI
 @MainActor
 final class PanelModel: ObservableObject {
     @Published var devices: [MIDIOutputDevice] = []
-    @Published var selectedDevice: MIDIEndpointRef = 0 {
-        didSet {
-            if oldValue != selectedDevice {
-                releaseSustain(on: oldValue, channel: channel)
-            }
-        }
-    }
-    @Published var channel = 1 {
-        didSet {
-            if oldValue != channel {
-                releaseSustain(on: selectedDevice, channel: oldValue)
-            }
-        }
-    }
+    @Published var selectedDevice: MIDIEndpointRef = 0
+    @Published var channel = 1
     @Published var controllerValues = [UInt8: Double]()
     @Published private(set) var inputMessages: [MIDIMessage] = []
     @Published private(set) var panelFocusResetID = 0
-    @Published var pitchBend = 8_192.0
     @Published var programNumber = 1
-    @Published private(set) var sustainPedalOn = false
     @Published var fineTuning = 8_192.0
     @Published var coarseTuning = 8_192.0
     @Published private(set) var launchAtLogin: Bool
@@ -140,34 +126,10 @@ final class PanelModel: ObservableObject {
         midi.sendController(controller, value: value, channel: channel, to: selectedDevice)
     }
 
-    func sendPitchBend(_ value: Double) {
-        pitchBend = min(max(value.rounded(), 0), 16_383)
-        guard hasSelectedDevice else { return }
-        midi.sendPitchBend(UInt16(pitchBend), channel: channel, to: selectedDevice)
-    }
-
-    func centerPitchBend() {
-        sendPitchBend(8_192)
-    }
-
     func sendProgramChange(_ number: Int) {
         programNumber = min(max(number, 1), 128)
         guard hasSelectedDevice else { return }
         midi.sendProgramChange(UInt8(programNumber - 1), channel: channel, to: selectedDevice)
-    }
-
-    func setSustainPedal(_ isOn: Bool) {
-        guard hasSelectedDevice else { return }
-        guard sustainPedalOn != isOn else { return }
-        sustainPedalOn = isOn
-        midi.sendController(64, value: isOn ? 127 : 0, channel: channel, to: selectedDevice)
-    }
-
-    private func releaseSustain(on endpoint: MIDIEndpointRef, channel: Int) {
-        guard sustainPedalOn else { return }
-        sustainPedalOn = false
-        guard endpoint != 0 else { return }
-        midi.sendController(64, value: 0, channel: channel, to: endpoint)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -241,7 +203,6 @@ final class PanelModel: ObservableObject {
 
     func panic() {
         guard hasSelectedDevice else { return }
-        sustainPedalOn = false
         midi.panic(to: selectedDevice)
     }
 
@@ -704,52 +665,6 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader("PERFORMANCE", detail: "MIDI")
             VStack(spacing: 0) {
-                VStack(spacing: 7) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.up.and.down")
-                            .foregroundStyle(Color.accentColor.opacity(0.85))
-                        Text("Pitch Bend")
-                            .font(.system(size: 11, weight: .medium))
-                        Spacer()
-                        Text("\(Int(model.pitchBend) - 8_192)")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                        Button("Center", action: model.centerPitchBend)
-                            .buttonStyle(.plain)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(Color.accentColor)
-                            .disabled(!model.hasSelectedDevice)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { model.pitchBend },
-                            set: { model.sendPitchBend($0) }
-                        ),
-                        in: 0...16_383
-                    )
-                    .disabled(!model.hasSelectedDevice)
-                }
-                .padding(12)
-
-                Divider().opacity(0.45).padding(.leading, 12)
-
-                HStack {
-                    Label("Sustain Pedal", systemImage: "pedal")
-                        .font(.system(size: 11, weight: .medium))
-                    Spacer()
-                    Button(model.sustainPedalOn ? "On" : "Off") {
-                        model.setSustainPedal(!model.sustainPedalOn)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .tint(model.sustainPedalOn ? Color.accentColor : Color.secondary)
-                    .disabled(!model.hasSelectedDevice)
-                }
-                .padding(12)
-
-                Divider().opacity(0.45).padding(.leading, 12)
-
                 HStack {
                     Label("Program Change", systemImage: "music.note.list")
                         .font(.system(size: 11, weight: .medium))

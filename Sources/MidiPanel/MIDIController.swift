@@ -414,15 +414,6 @@ final class MIDIController: ObservableObject {
         send([0xB0 | UInt8(channel - 1), controller, value], to: endpoint)
     }
 
-    func sendPitchBend(_ value: UInt16, channel: Int, to endpoint: MIDIEndpointRef) {
-        let value = min(value, 16_383)
-        send([
-            0xE0 | UInt8(channel - 1),
-            UInt8(value & 0x7F),
-            UInt8((value >> 7) & 0x7F),
-        ], to: endpoint)
-    }
-
     func sendProgramChange(_ program: UInt8, channel: Int, to endpoint: MIDIEndpointRef) {
         send([0xC0 | UInt8(channel - 1), min(program, 127)], to: endpoint)
     }
