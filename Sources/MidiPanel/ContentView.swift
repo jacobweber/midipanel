@@ -13,6 +13,7 @@ final class PanelModel: ObservableObject {
     @Published var channel = 1
     @Published var controllerValues = [UInt8: Double]()
     @Published private(set) var inputMessages: [MIDIMessage] = []
+    @Published private(set) var hiddenMessageTypes = Set<MIDIMessageType>()
     @Published private(set) var panelFocusResetID = 0
     @Published var programNumber = 1
     @Published var fineTuning = 8_192.0
@@ -46,13 +47,21 @@ final class PanelModel: ObservableObject {
         inputMessages.removeAll()
     }
 
+    func setMessageTypeVisible(_ type: MIDIMessageType, isVisible: Bool) {
+        if isVisible {
+            hiddenMessageTypes.remove(type)
+        } else {
+            hiddenMessageTypes.insert(type)
+        }
+    }
+
     func prepareForPanelDisplay() {
         isMonitoringInput = true
         panelFocusResetID += 1
     }
 
     private func appendInputMessage(_ message: MIDIMessage) {
-        guard isMonitoringInput else { return }
+        guard isMonitoringInput, !hiddenMessageTypes.contains(message.type) else { return }
         inputMessages.append(message)
         if inputMessages.count > maxInputMessages {
             inputMessages.removeFirst(inputMessages.count - maxInputMessages)
@@ -83,6 +92,11 @@ final class PanelModel: ObservableObject {
         } else {
             customControllers = []
         }
+        hiddenMessageTypes = Set(
+            UserDefaults.standard
+                .stringArray(forKey: "midiMonitorHiddenMessageTypes")?
+                .compactMap { MIDIMessageType(rawValue: $0) } ?? []
+        )
         devices = midi.devices
         selectedDevice = devices.first?.endpoint ?? 0
         midi.onMessage = { [weak self] message in
@@ -357,11 +371,6 @@ struct ContentView: View {
     @EnvironmentObject private var model: PanelModel
     @FocusState private var isProgramNumberFocused: Bool
     @State private var programNumberFrame = CGRect.zero
-    @State private var hiddenMessageTypes = Set(
-        UserDefaults.standard
-            .stringArray(forKey: "midiMonitorHiddenMessageTypes")?
-            .compactMap { MIDIMessageType(rawValue: $0) } ?? []
-    )
     private let controllers: [ControllerDefinition] = [
         .init(name: "Modulation", controller: 1, symbol: "waveform.path", initialValue: 0),
         .init(name: "Volume", controller: 7, symbol: "speaker.wave.2", initialValue: 100),
@@ -384,7 +393,7 @@ struct ContentView: View {
     }
 
     private var visibleInputMessages: [MIDIMessage] {
-        model.inputMessages.filter { !hiddenMessageTypes.contains($0.type) }
+        model.inputMessages.filter { !model.hiddenMessageTypes.contains($0.type) }
     }
 
     var body: some View {
@@ -401,7 +410,7 @@ struct ContentView: View {
         .frame(width: 390, height: 700)
         .background(.clear)
         .preferredColorScheme(.dark)
-        .onChange(of: hiddenMessageTypes) { hiddenTypes in
+        .onChange(of: model.hiddenMessageTypes) { hiddenTypes in
             UserDefaults.standard.set(
                 hiddenTypes.map(\.rawValue),
                 forKey: "midiMonitorHiddenMessageTypes"
@@ -545,14 +554,8 @@ struct ContentView: View {
                         Toggle(
                             type.title,
                             isOn: Binding(
-                                get: { !hiddenMessageTypes.contains(type) },
-                                set: { isVisible in
-                                    if isVisible {
-                                        hiddenMessageTypes.remove(type)
-                                    } else {
-                                        hiddenMessageTypes.insert(type)
-                                    }
-                                }
+                                get: { !model.hiddenMessageTypes.contains(type) },
+                                set: { model.setMessageTypeVisible(type, isVisible: $0) }
                             )
                         )
                     }
