@@ -1,16 +1,34 @@
 import AppKit
 import Carbon
 import CoreMIDI
+import ServiceManagement
 import SwiftUI
 
 @MainActor
 final class PanelModel: ObservableObject {
     @Published var devices: [MIDIOutputDevice] = []
-    @Published var selectedDevice: MIDIEndpointRef = 0
-    @Published var channel = 1
+    @Published var selectedDevice: MIDIEndpointRef = 0 {
+        didSet {
+            if oldValue != selectedDevice {
+                releaseSustain(on: oldValue, channel: channel)
+            }
+        }
+    }
+    @Published var channel = 1 {
+        didSet {
+            if oldValue != channel {
+                releaseSustain(on: selectedDevice, channel: oldValue)
+            }
+        }
+    }
     @Published var controllerValues = [UInt8: Double]()
+    @Published var pitchBend = 8_192.0
+    @Published var programNumber = 1
+    @Published private(set) var sustainPedalOn = false
     @Published var fineTuning = 8_192.0
     @Published var coarseTuning = 8_192.0
+    @Published private(set) var launchAtLogin: Bool
+    @Published private(set) var launchAtLoginError: String?
     @Published var customControllers: [CustomController] {
         didSet { persistCustomControllers() }
     }
@@ -42,6 +60,8 @@ final class PanelModel: ObservableObject {
 
     init(midi: MIDIController) {
         self.midi = midi
+        let loginStatus = SMAppService.mainApp.status
+        launchAtLogin = loginStatus == .enabled || loginStatus == .requiresApproval
         if let data = UserDefaults.standard.data(forKey: "customControllers") {
             do {
                 customControllers = try JSONDecoder().decode([CustomController].self, from: data)
@@ -70,7 +90,7 @@ final class PanelModel: ObservableObject {
     var hasSelectedDevice: Bool { devices.contains { $0.endpoint == selectedDevice } }
     var canAddCustomController: Bool {
         let usedControllers = Set(customControllers.map(\.controller))
-            .union([7, 10, 11, 91, 93])
+            .union([1, 7, 10, 11, 91, 93])
         return (20...119).contains { !usedControllers.contains(UInt8($0)) }
     }
 
@@ -97,6 +117,57 @@ final class PanelModel: ObservableObject {
         controllerValues[controller] = Double(value)
         guard hasSelectedDevice else { return }
         midi.sendController(controller, value: value, channel: channel, to: selectedDevice)
+    }
+
+    func sendPitchBend(_ value: Double) {
+        pitchBend = min(max(value.rounded(), 0), 16_383)
+        guard hasSelectedDevice else { return }
+        midi.sendPitchBend(UInt16(pitchBend), channel: channel, to: selectedDevice)
+    }
+
+    func centerPitchBend() {
+        sendPitchBend(8_192)
+    }
+
+    func sendProgramChange(_ number: Int) {
+        programNumber = min(max(number, 1), 128)
+        guard hasSelectedDevice else { return }
+        midi.sendProgramChange(UInt8(programNumber - 1), channel: channel, to: selectedDevice)
+    }
+
+    func setSustainPedal(_ isOn: Bool) {
+        guard hasSelectedDevice else { return }
+        guard sustainPedalOn != isOn else { return }
+        sustainPedalOn = isOn
+        midi.sendController(64, value: isOn ? 127 : 0, channel: channel, to: selectedDevice)
+    }
+
+    private func releaseSustain(on endpoint: MIDIEndpointRef, channel: Int) {
+        guard sustainPedalOn else { return }
+        sustainPedalOn = false
+        guard endpoint != 0 else { return }
+        midi.sendController(64, value: 0, channel: channel, to: endpoint)
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        launchAtLoginError = nil
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            let status = SMAppService.mainApp.status
+            launchAtLogin = status == .enabled || status == .requiresApproval
+            if enabled, status == .requiresApproval {
+                launchAtLoginError = "Allow MidiPanel in System Settings > General > Login Items."
+            }
+        } catch {
+            let status = SMAppService.mainApp.status
+            launchAtLogin = status == .enabled || status == .requiresApproval
+            launchAtLoginError = error.localizedDescription
+            NSLog("MidiPanel: unable to update login item: %@", error.localizedDescription)
+        }
     }
 
     func sendFineTuning(_ value: Double) {
@@ -133,7 +204,7 @@ final class PanelModel: ObservableObject {
 
     func addCustomController() {
         let usedControllers = Set(customControllers.map(\.controller))
-            .union([7, 10, 11, 91, 93])
+            .union([1, 7, 10, 11, 91, 93])
         guard let controller = (20...119).first(where: { !usedControllers.contains(UInt8($0)) }) else {
             return
         }
@@ -149,6 +220,7 @@ final class PanelModel: ObservableObject {
 
     func panic() {
         guard hasSelectedDevice else { return }
+        sustainPedalOn = false
         midi.panic(to: selectedDevice)
     }
 
@@ -261,6 +333,7 @@ struct ContentView: View {
     @EnvironmentObject private var model: PanelModel
 
     private let controllers: [ControllerDefinition] = [
+        .init(name: "Modulation", controller: 1, symbol: "waveform.path", initialValue: 0),
         .init(name: "Volume", controller: 7, symbol: "speaker.wave.2", initialValue: 100),
         .init(name: "Expression", controller: 11, symbol: "waveform", initialValue: 127),
         .init(name: "Pan", controller: 10, symbol: "arrow.left.and.right", initialValue: 64),
@@ -303,6 +376,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     routing
                     panicButton
+                    performanceSection
                     controllerSection
                     tuningSection
                 }
@@ -454,6 +528,81 @@ struct ContentView: View {
         }
     }
 
+    private var performanceSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("PERFORMANCE", detail: "MIDI")
+            VStack(spacing: 0) {
+                VStack(spacing: 7) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.up.and.down")
+                            .foregroundStyle(Color.accentColor.opacity(0.85))
+                        Text("Pitch Bend")
+                            .font(.system(size: 11, weight: .medium))
+                        Spacer()
+                        Text("\(Int(model.pitchBend) - 8_192)")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Button("Center", action: model.centerPitchBend)
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                            .disabled(!model.hasSelectedDevice)
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { model.pitchBend },
+                            set: { model.sendPitchBend($0) }
+                        ),
+                        in: 0...16_383
+                    )
+                    .disabled(!model.hasSelectedDevice)
+                }
+                .padding(12)
+
+                Divider().opacity(0.45).padding(.leading, 12)
+
+                HStack {
+                    Label("Sustain Pedal", systemImage: "pedal")
+                        .font(.system(size: 11, weight: .medium))
+                    Spacer()
+                    Button(model.sustainPedalOn ? "On" : "Off") {
+                        model.setSustainPedal(!model.sustainPedalOn)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .tint(model.sustainPedalOn ? Color.accentColor : Color.secondary)
+                    .disabled(!model.hasSelectedDevice)
+                }
+                .padding(12)
+
+                Divider().opacity(0.45).padding(.leading, 12)
+
+                HStack {
+                    Label("Program Change", systemImage: "music.note.list")
+                        .font(.system(size: 11, weight: .medium))
+                    Spacer()
+                    Stepper(
+                        value: Binding(
+                            get: { model.programNumber },
+                            set: { model.sendProgramChange($0) }
+                        ),
+                        in: 1...128
+                    ) {
+                        Text("\(model.programNumber)")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .monospacedDigit()
+                            .frame(minWidth: 26, alignment: .trailing)
+                    }
+                    .disabled(!model.hasSelectedDevice)
+                    .accessibilityLabel("Program number")
+                }
+                .padding(12)
+            }
+            .panelCard()
+        }
+    }
+
     private var tuningSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader("TUNING", detail: "RPN")
@@ -512,6 +661,29 @@ struct ContentView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("STARTUP").sectionCaption
+                        Toggle(
+                            "Open MidiPanel at login",
+                            isOn: Binding(
+                                get: { model.launchAtLogin },
+                                set: { model.setLaunchAtLogin($0) }
+                            )
+                        )
+                        .toggleStyle(.switch)
+                        .font(.system(size: 12))
+                        Text("Start MidiPanel automatically when you sign in.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        if let error = model.launchAtLoginError {
+                            Label(error, systemImage: "exclamationmark.triangle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.orange)
+                        }
+                    }
+
+                    Divider().opacity(0.45)
+
                     VStack(alignment: .leading, spacing: 10) {
                         Text("CUSTOM CONTROLS").sectionCaption
                         Text("Add MIDI controller sliders to the main panel. Choose a name and CC number for each.")

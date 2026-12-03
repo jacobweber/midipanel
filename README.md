@@ -1,8 +1,8 @@
 # MidiPanel
 
-A macOS menu-bar MIDI control surface with device and channel selection, common controller sliders, panic, and fine/coarse RPN tuning.
+A macOS menu-bar MIDI control surface with device and channel selection, controller sliders, pitch bend, sustain pedal, program changes, panic, and fine/coarse RPN tuning.
 
-Controls send MIDI messages to the selected CoreMIDI destination. Fine tuning uses RPN 1; coarse tuning uses RPN 2 in 128-value steps. Use Settings to add, name, and assign CC numbers to custom controller sliders, or record a global keyboard shortcut (default: `⌃⌥M`).
+Controls send MIDI messages to the selected CoreMIDI destination. Fine tuning uses RPN 1; coarse tuning uses RPN 2 in 128-value steps. Use Settings to enable opening MidiPanel at login, add custom controller sliders, or record a global keyboard shortcut (default: `⌃⌥M`).
 
 ## Build and run
 
