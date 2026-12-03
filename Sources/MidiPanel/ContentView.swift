@@ -705,6 +705,7 @@ struct ContentView: View {
             routing
             .padding(.horizontal, 18)
             .padding(.top, 14)
+            .padding(.bottom, 4)
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     messageMonitorSection
@@ -713,7 +714,6 @@ struct ContentView: View {
                     tuningSection
                 }
                 .padding(.horizontal, 18)
-                .padding(.top, 16)
                 .padding(.bottom, 18)
             }
         }
@@ -773,7 +773,7 @@ struct ContentView: View {
     }
 
     private var routing: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("OUTPUT").sectionCaption
                 Spacer()
@@ -798,7 +798,6 @@ struct ContentView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
-                .frame(maxWidth: .infinity, minHeight: 38)
                 .disabled(model.devices.isEmpty)
                 .accessibilityLabel("MIDI output device, \(selectedDeviceName)")
 
@@ -819,10 +818,8 @@ struct ContentView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
-                .frame(height: 38)
                 .accessibilityLabel("MIDI output channel \(model.channel)")
             }
-            .frame(height: 38)
             HStack {
                 Text("TRANSFORM").sectionCaption
                 Spacer()
@@ -865,7 +862,7 @@ struct ContentView: View {
             Divider()
             Toggle("Also send to selected output", isOn: $model.alsoSendTransformedToOutput)
             Divider()
-            Button("Open Transform Folder…", systemImage: "folder") {
+            Button("Open Transform Folder", systemImage: "folder") {
                 model.openTransformFolder()
             }
             Button("Documentation", systemImage: "book") {
