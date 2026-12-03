@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installMainMenu()
         panel.install(rootView: MIDIInitializingView())
         panel.onResignKey = { [weak self] in self?.lastResignHide = Date() }
+        panel.onOrderOut = { [weak self] in self?.model?.stopMonitoringInput() }
         prepareStatusItem()
 
         HotKeyManager.shared.onPress = { [weak self] in
@@ -144,6 +145,7 @@ final class MidiPanelWindow: NSPanel {
     private let frameView = PanelFrameView()
     private var hostingView: NSView?
     var onResignKey: (() -> Void)?
+    var onOrderOut: (() -> Void)?
 
     init() {
         super.init(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
@@ -182,6 +184,10 @@ final class MidiPanelWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    override func orderOut(_ sender: Any?) {
+        super.orderOut(sender)
+        onOrderOut?()
+    }
     override func resignKey() {
         super.resignKey()
         onResignKey?()

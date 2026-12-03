@@ -6,6 +6,8 @@ import SwiftUI
 
 @MainActor
 final class PanelModel: ObservableObject {
+    private let maxInputMessages = 100
+    private var isMonitoringInput = false
     @Published var devices: [MIDIOutputDevice] = []
     @Published var selectedDevice: MIDIEndpointRef = 0
     @Published var channel = 1
@@ -45,14 +47,20 @@ final class PanelModel: ObservableObject {
     }
 
     func prepareForPanelDisplay() {
+        isMonitoringInput = true
         panelFocusResetID += 1
     }
 
     private func appendInputMessage(_ message: MIDIMessage) {
+        guard isMonitoringInput else { return }
         inputMessages.append(message)
-        if inputMessages.count > 100 {
-            inputMessages.removeFirst(inputMessages.count - 100)
+        if inputMessages.count > maxInputMessages {
+            inputMessages.removeFirst(inputMessages.count - maxInputMessages)
         }
+    }
+
+    func stopMonitoringInput() {
+        isMonitoringInput = false
     }
 
     private let midi: MIDIController
