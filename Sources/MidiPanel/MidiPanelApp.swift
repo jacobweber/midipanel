@@ -125,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             anchor = NSRect(x: screen.frame.maxX - 16, y: screen.visibleFrame.maxY, width: 0, height: 0)
         }
         panel.position(below: anchor, in: screen)
+        model?.prepareForPanelDisplay()
         panel.makeKeyAndOrderFront(nil)
     }
 }

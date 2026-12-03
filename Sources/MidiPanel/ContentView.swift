@@ -22,6 +22,8 @@ final class PanelModel: ObservableObject {
         }
     }
     @Published var controllerValues = [UInt8: Double]()
+    @Published private(set) var inputMessages: [MIDIMessage] = []
+    @Published private(set) var panelFocusResetID = 0
     @Published var pitchBend = 8_192.0
     @Published var programNumber = 1
     @Published private(set) var sustainPedalOn = false
@@ -52,6 +54,21 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    func clearInputMessages() {
+        inputMessages.removeAll()
+    }
+
+    func prepareForPanelDisplay() {
+        panelFocusResetID += 1
+    }
+
+    private func appendInputMessage(_ message: MIDIMessage) {
+        inputMessages.append(message)
+        if inputMessages.count > 100 {
+            inputMessages.removeFirst(inputMessages.count - 100)
+        }
+    }
+
     private let midi: MIDIController
     private var refreshTimer: Timer?
     private var shortcutRecorder: Any?
@@ -74,6 +91,9 @@ final class PanelModel: ObservableObject {
         }
         devices = midi.devices
         selectedDevice = devices.first?.endpoint ?? 0
+        midi.onMessage = { [weak self] message in
+            self?.appendInputMessage(message)
+        }
         if let saved = UserDefaults.standard.dictionary(forKey: "shortcut"),
            let keyCode = saved["code"] as? Int,
            let modifiers = saved["mods"] as? Int,
@@ -102,6 +122,7 @@ final class PanelModel: ObservableObject {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.refreshInProgress = false
+                self.midi.refreshInputSources()
                 guard updated != self.devices else { return }
                 self.devices = updated
                 self.midi.updateDevices(updated)
@@ -329,9 +350,49 @@ private struct ControllerDefinition: Identifiable {
     }
 }
 
+private struct ProgramNumberFrameKey: PreferenceKey {
+    static var defaultValue = CGRect.zero
+
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        value = nextValue()
+    }
+}
+
+private struct DropdownMenuLabel: View {
+    let title: String
+    var expands = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: expands ? .infinity : nil, alignment: .leading)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: expands ? .infinity : nil)
+        .frame(height: 30)
+        .background(Color.primary.opacity(0.045), in: Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.06), lineWidth: 1))
+        .contentShape(Capsule())
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject private var model: PanelModel
-
+    @FocusState private var isProgramNumberFocused: Bool
+    @State private var programNumberFrame = CGRect.zero
+    @State private var hiddenMessageTypes = Set(
+        UserDefaults.standard
+            .stringArray(forKey: "midiMonitorHiddenMessageTypes")?
+            .compactMap { MIDIMessageType(rawValue: $0) } ?? []
+    )
     private let controllers: [ControllerDefinition] = [
         .init(name: "Modulation", controller: 1, symbol: "waveform.path", initialValue: 0),
         .init(name: "Volume", controller: 7, symbol: "speaker.wave.2", initialValue: 100),
@@ -353,6 +414,10 @@ struct ContentView: View {
         }
     }
 
+    private var visibleInputMessages: [MIDIMessage] {
+        model.inputMessages.filter { !hiddenMessageTypes.contains($0.type) }
+    }
+
     var body: some View {
         ZStack {
             mainPanel
@@ -367,6 +432,12 @@ struct ContentView: View {
         .frame(width: 390, height: 700)
         .background(.clear)
         .preferredColorScheme(.dark)
+        .onChange(of: hiddenMessageTypes) { hiddenTypes in
+            UserDefaults.standard.set(
+                hiddenTypes.map(\.rawValue),
+                forKey: "midiMonitorHiddenMessageTypes"
+            )
+        }
     }
 
     private var mainPanel: some View {
@@ -375,6 +446,7 @@ struct ContentView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     routing
+                    messageMonitorSection
                     panicButton
                     performanceSection
                     controllerSection
@@ -384,6 +456,21 @@ struct ContentView: View {
                 .padding(.top, 14)
                 .padding(.bottom, 18)
             }
+        }
+        .simultaneousGesture(
+            SpatialTapGesture(coordinateSpace: .global).onEnded { value in
+                if isProgramNumberFocused && !programNumberFrame.contains(value.location) {
+                    isProgramNumberFocused = false
+                }
+            }
+        )
+        .onPreferenceChange(ProgramNumberFrameKey.self) { programNumberFrame = $0 }
+        .onAppear {
+            DispatchQueue.main.async { isProgramNumberFocused = false }
+        }
+        .onChange(of: model.panelFocusResetID) { _ in
+            isProgramNumberFocused = false
+            DispatchQueue.main.async { isProgramNumberFocused = false }
         }
     }
 
@@ -406,6 +493,7 @@ struct ContentView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
             Button {
+                isProgramNumberFocused = false
                 model.showingSettings = true
                 model.stopShortcutRecording()
             } label: {
@@ -425,30 +513,28 @@ struct ContentView: View {
 
     private var routing: some View {
         HStack(spacing: 8) {
-            Picker(selection: $model.selectedDevice) {
+            Menu {
                 if model.devices.isEmpty {
-                    Text("No MIDI devices").tag(MIDIEndpointRef(0))
+                    Text("No MIDI devices")
                 } else {
                     ForEach(model.devices) { device in
-                        Text(device.name).tag(device.endpoint)
+                        Button {
+                            model.selectedDevice = device.endpoint
+                        } label: {
+                            if model.selectedDevice == device.endpoint {
+                                Label(device.name, systemImage: "checkmark")
+                            } else {
+                                Text(device.name)
+                            }
+                        }
                     }
                 }
             } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "pianokeys")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Text(selectedDeviceName)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
+                DropdownMenuLabel(title: selectedDeviceName, expands: true)
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
+            .environment(\.layoutDirection, .leftToRight)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .frame(maxWidth: .infinity, minHeight: 38)
             .disabled(model.devices.isEmpty)
 
@@ -465,15 +551,12 @@ struct ContentView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 5) {
-                    Text("\(model.channel)")
-                        .monospacedDigit()
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
+                DropdownMenuLabel(title: "Channel \(model.channel)")
             }
-            .frame(width: 74, height: 38)
+            .environment(\.layoutDirection, .leftToRight)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(height: 38)
             .accessibilityLabel("MIDI channel \(model.channel)")
         }
         .frame(height: 38)
@@ -481,6 +564,95 @@ struct ContentView: View {
 
     private var selectedDeviceName: String {
         model.devices.first { $0.endpoint == model.selectedDevice }?.name ?? "No MIDI devices"
+    }
+
+    private var messageMonitorSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("MESSAGE MONITOR").sectionCaption
+                Spacer()
+                Menu {
+                    ForEach(MIDIMessageType.allCases) { type in
+                        Toggle(
+                            type.title,
+                            isOn: Binding(
+                                get: { !hiddenMessageTypes.contains(type) },
+                                set: { isVisible in
+                                    if isVisible {
+                                        hiddenMessageTypes.remove(type)
+                                    } else {
+                                        hiddenMessageTypes.insert(type)
+                                    }
+                                }
+                            )
+                        )
+                    }
+                } label: {
+                    DropdownMenuLabel(title: "Filter")
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .accessibilityLabel("Filter MIDI message types")
+                Button("Clear", action: model.clearInputMessages)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .disabled(model.inputMessages.isEmpty)
+            }
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: true) {
+                    if model.inputMessages.isEmpty {
+                        Text("Waiting for MIDI input…")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.tertiary)
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .center)
+                    } else if visibleInputMessages.isEmpty {
+                        Text("No messages match the filter")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.tertiary)
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .center)
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 7) {
+                            ForEach(visibleInputMessages) { message in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 8) {
+                                        Text(message.source)
+                                            .lineLimit(1)
+                                            .truncationMode(.tail)
+                                        Spacer(minLength: 4)
+                                        Text(message.receivedAt, style: .time)
+                                            .monospacedDigit()
+                                    }
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.secondary)
+                                    Text(message.summary)
+                                        .font(.system(size: 10, weight: .medium))
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Text(message.bytes)
+                                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                        .monospacedDigit()
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .textSelection(.enabled)
+                                }
+                                .id(message.id)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+                .frame(height: 112)
+                .onChange(of: visibleInputMessages.last?.id) { _ in
+                    if let latest = visibleInputMessages.last {
+                        proxy.scrollTo(latest.id, anchor: .bottom)
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .panelCard()
+        }
     }
 
     private var panicButton: some View {
@@ -582,20 +754,54 @@ struct ContentView: View {
                     Label("Program Change", systemImage: "music.note.list")
                         .font(.system(size: 11, weight: .medium))
                     Spacer()
-                    Stepper(
-                        value: Binding(
-                            get: { model.programNumber },
-                            set: { model.sendProgramChange($0) }
-                        ),
-                        in: 1...128
-                    ) {
-                        Text("\(model.programNumber)")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .monospacedDigit()
-                            .frame(minWidth: 26, alignment: .trailing)
+                    HStack(spacing: 5) {
+                        Button {
+                            model.sendProgramChange(model.programNumber - 1)
+                        } label: {
+                            Image(systemName: "minus")
+                                .frame(width: 22, height: 22)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(!model.hasSelectedDevice || model.programNumber <= 1)
+                        .accessibilityLabel("Previous program")
+
+                        TextField(
+                            "1",
+                            value: Binding(
+                                get: { model.programNumber },
+                                set: { model.sendProgramChange($0) }
+                            ),
+                            format: .number
+                        )
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .multilineTextAlignment(.center)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 52)
+                        .focused($isProgramNumberFocused)
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: ProgramNumberFrameKey.self,
+                                    value: proxy.frame(in: .global)
+                                )
+                            }
+                        }
+                        .disabled(!model.hasSelectedDevice)
+                        .accessibilityLabel("Program number, 1 to 128")
+
+                        Button {
+                            model.sendProgramChange(model.programNumber + 1)
+                        } label: {
+                            Image(systemName: "plus")
+                                .frame(width: 22, height: 22)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(!model.hasSelectedDevice || model.programNumber >= 128)
+                        .accessibilityLabel("Next program")
                     }
-                    .disabled(!model.hasSelectedDevice)
-                    .accessibilityLabel("Program number")
                 }
                 .padding(12)
             }
@@ -851,7 +1057,7 @@ private struct TuningSlider: View {
                 Text(display)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .monospacedDigit()
-                    .frame(minWidth: 42, alignment: .trailing)
+                    .frame(width: 52, alignment: .center)
                 Button(action: stepUp) {
                     Image(systemName: "plus")
                         .frame(width: 22, height: 22)
