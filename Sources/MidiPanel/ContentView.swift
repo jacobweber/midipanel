@@ -70,6 +70,7 @@ final class PanelModel: ObservableObject {
         let pitch: Int
         let channel: Int
         let shouldPublish: Bool
+        let isSuppressed: Bool
         let echoCount: Int
         let echoDelayMilliseconds: Int
         let echoDecayPercent: Int
@@ -180,6 +181,7 @@ final class PanelModel: ObservableObject {
         let inputChannel = Int(inputBytes[0] & 0x0F)
         let inputPitch = inputBytes.count >= 2 ? Int(inputBytes[1]) : 0
         let inputKey = NoteKey(source: message.source, channel: inputChannel, note: inputPitch)
+        let isInputNoteOn = inputBytes.count >= 3 && inputOperation == 0x90 && inputBytes[2] > 0
         let isInputNoteOff = inputBytes.count >= 3 &&
             (inputOperation == 0x80 || (inputOperation == 0x90 && inputBytes[2] == 0))
         guard endpoint != nil || activeTransform != nil ||
@@ -191,6 +193,19 @@ final class PanelModel: ObservableObject {
                 bytes = transformedBytes
             } else if isInputNoteOff, activeNotes[inputKey]?.isEmpty == false {
                 bytes = inputBytes
+            } else if isInputNoteOn, activeTransform.filtersVelocityNoteOn(inputBytes) {
+                activeNotes[inputKey, default: []].append(ActiveNote(
+                    endpoint: nil,
+                    pitch: inputPitch,
+                    channel: inputChannel,
+                    shouldPublish: false,
+                    isSuppressed: true,
+                    echoCount: 0,
+                    echoDelayMilliseconds: 0,
+                    echoDecayPercent: 100,
+                    durationMilliseconds: nil
+                ))
+                return
             } else {
                 return
             }
@@ -219,6 +234,7 @@ final class PanelModel: ObservableObject {
                 pitch: Int(bytes[1]),
                 channel: outputChannel,
                 shouldPublish: shouldPublish,
+                isSuppressed: false,
                 echoCount: transform.echoCount,
                 echoDelayMilliseconds: transform.echoDelayMilliseconds,
                 echoDecayPercent: transform.echoDecayPercent,
@@ -261,6 +277,7 @@ final class PanelModel: ObservableObject {
         } else {
             activeNotes[key] = notes
         }
+        guard !note.isSuppressed else { return }
         guard note.durationMilliseconds == nil else { return }
 
         let offStatus = 0x80 | UInt8(note.channel)
@@ -753,15 +770,14 @@ struct ContentView: View {
                         Text("No MIDI devices")
                     } else {
                         ForEach(model.devices) { device in
-                            Button {
-                                model.selectedDevice = device.endpoint
-                            } label: {
-                                if model.selectedDevice == device.endpoint {
-                                    Label(device.name, systemImage: "checkmark")
-                                } else {
-                                    Text(device.name)
+                            Toggle(device.name, isOn: Binding(
+                                get: { model.selectedDevice == device.endpoint },
+                                set: { isSelected in
+                                    if isSelected {
+                                        model.selectedDevice = device.endpoint
+                                    }
                                 }
-                            }
+                            ))
                         }
                     }
                 } label: {
@@ -775,15 +791,14 @@ struct ContentView: View {
 
                 Menu {
                     ForEach(1...16, id: \.self) { channel in
-                        Button {
-                            model.channel = channel
-                        } label: {
-                            if model.channel == channel {
-                                Label("Channel \(channel)", systemImage: "checkmark")
-                            } else {
-                                Text("Channel \(channel)")
+                        Toggle("Channel \(channel)", isOn: Binding(
+                            get: { model.channel == channel },
+                            set: { isSelected in
+                                if isSelected {
+                                    model.channel = channel
+                                }
                             }
-                        }
+                        ))
                     }
                 } label: {
                     DropdownMenuLabel(title: "Channel \(model.channel)")
@@ -801,30 +816,28 @@ struct ContentView: View {
 
     private var transformMenu: some View {
         Menu {
-            Button {
-                model.selectedTransformPath = nil
-            } label: {
-                if model.selectedTransformPath == nil {
-                    Label("None", systemImage: "checkmark")
-                } else {
-                    Text("None")
+            Toggle("None", isOn: Binding(
+                get: { model.selectedTransformPath == nil },
+                set: { isSelected in
+                    if isSelected {
+                        model.selectedTransformPath = nil
+                    }
                 }
-            }
+            ))
             if !model.transformFiles.isEmpty {
                 ForEach(model.transformFiles) { file in
                     if let error = file.error {
                         Button("\(file.name) — \(error)") {}
                             .disabled(true)
                     } else {
-                        Button {
-                            model.selectedTransformPath = file.id
-                        } label: {
-                            if model.selectedTransformPath == file.id {
-                                Label(file.name, systemImage: "checkmark")
-                            } else {
-                                Text(file.name)
+                        Toggle(file.name, isOn: Binding(
+                            get: { model.selectedTransformPath == file.id },
+                            set: { isSelected in
+                                if isSelected {
+                                    model.selectedTransformPath = file.id
+                                }
                             }
-                        }
+                        ))
                     }
                 }
             } else if let error = model.transformFolderError {

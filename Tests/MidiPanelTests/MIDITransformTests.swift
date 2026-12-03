@@ -50,6 +50,46 @@ final class MIDITransformTests: XCTestCase {
         XCTAssertEqual(transform.transformedMessage([0xB1, 1, 80]), [0xB4, 74, 80])
     }
 
+    func testInvertsTransposesAndQuantizesNotes() throws {
+        let transform = try MIDITransform.parse("""
+        invert 60
+        transpose 1
+        transpose-channel 2 12
+        scale 0 major
+        """)
+
+        XCTAssertEqual(transform.transformedNote(60), 60)
+        XCTAssertEqual(transform.transformedNote(60, channel: 2), 72)
+        XCTAssertEqual(transform.transformedNote(61), 60)
+    }
+
+    func testFiltersVelocityWithoutFilteringNoteOffs() throws {
+        let transform = try MIDITransform.parse("filter velocity 40 100")
+
+        XCTAssertNil(transform.transformedMessage([0x90, 60, 101]))
+        XCTAssertEqual(transform.transformedMessage([0x90, 60, 80]), [0x90, 60, 80])
+        XCTAssertEqual(transform.transformedMessage([0x90, 60, 0]), [0x90, 60, 0])
+        XCTAssertEqual(transform.transformedMessage([0x80, 60, 127]), [0x80, 60, 127])
+    }
+
+    func testAppliesVelocityCurveAndControllerValueMapping() throws {
+        let transform = try MIDITransform.parse("""
+        velocitycurve 2
+        mapcc 1 74
+        mapccvalue 1 0 127 127 0
+        """)
+
+        XCTAssertEqual(transform.transformedMessage([0x90, 60, 64]), [0x90, 60, 32])
+        XCTAssertEqual(transform.transformedMessage([0xB0, 1, 0]), [0xB0, 74, 127])
+        XCTAssertEqual(transform.transformedMessage([0xB0, 1, 127]), [0xB0, 74, 0])
+    }
+
+    func testRejectsInvalidScaleAndControllerValueRanges() {
+        XCTAssertThrowsError(try MIDITransform.parse("scale 0 dorian"))
+        XCTAssertThrowsError(try MIDITransform.parse("mapccvalue 1 64 64 0 127"))
+        XCTAssertThrowsError(try MIDITransform.parse("mapccvalue 1 127 127 0 127"))
+    }
+
     func testRejectsUnknownCommandsWithLineNumber() {
         XCTAssertThrowsError(try MIDITransform.parse("transpose 2\nrepeat 3")) { error in
             XCTAssertEqual(error.localizedDescription, "Line 2: unknown command 'repeat'")

@@ -83,7 +83,7 @@
 
   <p>MidiPanel reads <code>.miditransform</code> scripts from <code>~/Library/Application Support/MidiPanel/Transforms</code>. Choose a script from the <strong>Transform</strong> menu to apply it to incoming MIDI.</p>
 
-  <p>When a transform is selected, MidiPanel publishes the resulting MIDI through the CoreMIDI virtual source <strong>MidiPanel Transform</strong>. Select that source as a MIDI input in another app. Transformed events are sent to the virtual source only, not to the selected hardware output. With <strong>None</strong> selected, incoming events are forwarded to the selected hardware output as usual.</p>
+  <p>When a transform is selected, MidiPanel publishes the resulting MIDI through the CoreMIDI virtual source <strong>MidiPanel Transform</strong>. Select that source as a MIDI input in another app. Enable <strong>Also send to selected output</strong> in the Transform menu to send transformed events to the selected hardware output as well. With <strong>None</strong> selected, incoming events are forwarded to the selected hardware output as usual.</p>
 
   <h2>Script format</h2>
   <p>Each command goes on its own line. Blank lines are ignored. Lines starting with <code>#</code> and trailing <code>#</code> comments are ignored.</p>
@@ -101,18 +101,24 @@ duration 450</code></pre>
     </thead>
     <tbody>
       <tr><td><code>transpose &lt;semitones&gt;</code></td><td>Shift notes by -127 to 127 semitones.</td></tr>
+      <tr><td><code>transpose-channel &lt;channel&gt; &lt;semitones&gt;</code></td><td>Add a -127 to 127 semitone offset for notes on the specified input channel, 1–16.</td></tr>
       <tr><td><code>map &lt;input-note&gt; &lt;output-note&gt;</code></td><td>Map note numbers 0–127. Mapping is applied before transposition; the result is clamped to 0–127.</td></tr>
+      <tr><td><code>invert &lt;pivot-note&gt;</code></td><td>Mirror note numbers around the specified MIDI note, 0–127.</td></tr>
+      <tr><td><code>scale &lt;root&gt; &lt;name&gt;</code></td><td>Quantize to the nearest note in a scale after transposition. Root is a pitch class (C=0 through B=11). Names: <code>major</code>, <code>minor</code>, <code>major-pentatonic</code>, <code>minor-pentatonic</code>, <code>blues</code>. Equidistant notes quantize downward.</td></tr>
       <tr><td><code>filter channel &lt;channel&gt;</code></td><td>Pass channel messages from only the specified input channel, 1–16.</td></tr>
       <tr><td><code>filter note &lt;min&gt; &lt;max&gt;</code></td><td>Pass note-on and note-off messages in the inclusive input-note range, 0–127.</td></tr>
+      <tr><td><code>filter velocity &lt;min&gt; &lt;max&gt;</code></td><td>Pass nonzero note-on messages in the inclusive velocity range, 1–127; note-offs and zero-velocity note-ons are not filtered.</td></tr>
       <tr><td><code>channel &lt;input&gt; &lt;output&gt;</code></td><td>Remap a MIDI channel, 1–16.</td></tr>
       <tr><td><code>mapcc &lt;input-cc&gt; &lt;output-cc&gt;</code></td><td>Remap a Control Change number, 0–127; its value is unchanged.</td></tr>
+      <tr><td><code>mapccvalue &lt;cc&gt; &lt;in-min&gt; &lt;in-max&gt; &lt;out-min&gt; &lt;out-max&gt;</code></td><td>Linearly map the incoming CC value range to the output range (0–127). Input values outside the range are clamped. This uses the incoming CC number, before <code>mapcc</code>.</td></tr>
       <tr><td><code>velocity &lt;percent&gt;</code></td><td>Scale nonzero note velocities by 1–200 percent and clamp the result to 1–127. Zero-velocity note-ons stay zero.</td></tr>
+      <tr><td><code>velocitycurve &lt;exponent&gt;</code></td><td>Apply an exponent curve (0.1–4.0) after <code>velocity</code>; values below 1 increase softer velocities, values above 1 reduce them.</td></tr>
       <tr><td><code>duration &lt;milliseconds&gt;</code></td><td>Set note length to 1–60000 milliseconds.</td></tr>
       <tr><td><code>echo &lt;count&gt; &lt;delay-ms&gt; &lt;decay-percent&gt;</code></td><td>Add 0–16 repeats. Each repeat is delayed by another <code>delay-ms</code>; its velocity is multiplied by <code>decay-percent</code> (1–100) for each repeat.</td></tr>
     </tbody>
   </table>
 
-  <p>Channel and note filters can be combined. Channel filtering uses the incoming channel, before channel remapping. Repeated mappings replace the earlier mapping for that input; repeated filters or scalar commands use the last value. Messages not changed or filtered by these commands pass through unchanged.</p>
+  <p>Channel, note, and velocity filters can be combined. Channel filtering and per-channel transposition use the incoming channel, before channel remapping. Note mapping, inversion, global and per-channel transposition, and scale quantization are applied in that order. Repeated mappings replace the earlier mapping for that input; repeated filters or scalar commands use the last value. Messages not changed or filtered by these commands pass through unchanged.</p>
 
   <h2>Validation</h2>
   <p>Channel numbers must be 1–16; note, controller, and velocity values must be within the ranges above. Invalid scripts are disabled in the Transform menu and show a line-numbered error.</p>

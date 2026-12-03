@@ -12,17 +12,23 @@ Each non-empty line is one command. Lines may end with a `#` comment. Commands:
 
 ```text
 transpose <semitones>           # -127 to 127; shifts every note
+transpose-channel <channel> <semitones> # per-input-channel shift, -127 to 127
 map <input-note> <output-note>  # MIDI note numbers, 0 to 127
+invert <pivot-note>             # mirror notes around MIDI note 0 to 127
+scale <root> <name>             # root pitch class 0 to 11; major, minor, major-pentatonic, minor-pentatonic, blues
 filter channel <channel>        # pass channel voice messages on channel 1 to 16
 filter note <min> <max>         # pass notes in this inclusive range, 0 to 127
+filter velocity <min> <max>     # pass note-ons with velocity in this inclusive range, 1 to 127
 channel <input> <output>        # remap a MIDI channel, 1 to 16
 mapcc <input-cc> <output-cc>    # remap a control number, 0 to 127
+mapccvalue <cc> <in-min> <in-max> <out-min> <out-max> # remap a CC value range, values 0 to 127
 velocity <percent>              # scale note velocity, 1 to 200 percent
+velocitycurve <exponent>        # apply a curve, 0.1 to 4.0
 duration <milliseconds>        # fixed output note length, 1 to 60000
 echo <count> <delay-ms> <decay-percent>
 ```
 
-Lines beginning with `#` and trailing `#` comments are ignored. `map`, `channel`, and `mapcc` can be repeated; the last mapping for a given input wins. Note mapping happens before transposition and the result is clamped to MIDI's 0–127 note range. `filter channel` applies to channel voice messages, while `filter note` applies to note-on and note-off messages; both filters can be used together. `velocity` scales nonzero note velocities and clamps them to 1–127; zero-velocity note-ons stay zero. If a filter or scalar command is repeated, its last value is used. `duration` replaces incoming note lengths with the given fixed length. `echo` adds 0–16 repeats, each delayed by another `delay-ms`; repeat velocity is multiplied by `decay-percent` for each repeat (1–100). Other MIDI messages pass through unchanged. Invalid files are shown disabled in the menu with an error message; syntax errors include the line number.
+Lines beginning with `#` and trailing `#` comments are ignored. `map`, `channel`, `transpose-channel`, `mapcc`, and `mapccvalue` can be repeated; the last mapping for a given input wins. Notes are mapped, inverted around the pivot if configured, transposed by the global and input-channel offsets, clamped to 0–127, then quantized to the selected scale. Scale roots are pitch classes (C=0 through B=11); equidistant notes quantize downward. `filter channel` applies to channel voice messages, `filter note` applies to note-on and note-off messages, and `filter velocity` applies to nonzero note-ons only. `velocity` scales nonzero note velocities and clamps them to 1–127; `velocitycurve` then applies its exponent to the scaled velocity. Zero-velocity note-ons stay zero. `mapccvalue` linearly maps the input CC's specified value range to the output range, clamping values outside the input range; it is applied to the incoming CC number, before `mapcc`. If a filter or scalar command is repeated, its last value is used. `duration` replaces incoming note lengths with the given fixed length. `echo` adds 0–16 repeats, each delayed by another `delay-ms`; repeat velocity is multiplied by `decay-percent` for each repeat (1–100). Other MIDI messages pass through unchanged. Invalid files are shown disabled in the menu with an error message; syntax errors include the line number.
 
 Example (`Octave echo.miditransform`):
 
