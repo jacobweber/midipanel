@@ -83,7 +83,7 @@
 
   <p>MidiPanel reads <code>.miditransform</code> scripts from <code>~/Library/Application Support/MidiPanel/Transforms</code>. Choose a script from the <strong>Transform</strong> menu to apply it to incoming MIDI.</p>
 
-  <p>When a transform is selected, MidiPanel publishes the resulting MIDI through the CoreMIDI virtual source <strong>MidiPanel Transform</strong>. Select that source as a MIDI input in another app. Enable <strong>Also send to selected output</strong> in the Transform menu to send transformed events to the selected hardware output as well. With <strong>None</strong> selected, incoming events are forwarded to the selected hardware output as usual.</p>
+  <p>When a transform is selected, MidiPanel publishes the resulting MIDI through the CoreMIDI virtual source <strong>MidiPanel Transform</strong>. Select that source as a MIDI input in another app. The <strong>Send Incoming MIDI to Output</strong> setting in the output device menu controls whether incoming MIDI is also sent to the selected hardware output; messages are transformed first when a transform is selected. Turning <strong>Send Incoming MIDI to Output</strong> off does not affect the virtual source or MIDI messages sent by MidiPanel's controls.</p>
 
   <h2>Script format</h2>
   <p>Each command goes on its own line. Blank lines are ignored. Lines starting with <code>#</code> and trailing <code>#</code> comments are ignored.</p>

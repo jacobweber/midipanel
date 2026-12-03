@@ -21,9 +21,12 @@ final class PanelModel: ObservableObject {
     }
     @Published var devices: [MIDIOutputDevice] = []
     @Published var selectedDevice: MIDIEndpointRef = 0
-    @Published var alsoSendTransformedToOutput = UserDefaults.standard.bool(forKey: "alsoSendTransformedToOutput") {
+    @Published var forwardIncomingMIDI =
+        (UserDefaults.standard.object(forKey: "forwardIncomingMIDI") as? Bool)
+        ?? (UserDefaults.standard.object(forKey: "alsoSendTransformedToOutput") as? Bool)
+        ?? true {
         didSet {
-            UserDefaults.standard.set(alsoSendTransformedToOutput, forKey: "alsoSendTransformedToOutput")
+            UserDefaults.standard.set(forwardIncomingMIDI, forKey: "forwardIncomingMIDI")
         }
     }
     @Published var channel = 1
@@ -175,8 +178,7 @@ final class PanelModel: ObservableObject {
         guard !inputBytes.isEmpty, inputBytes.count == message.bytes.split(separator: " ").count else { return }
         let activeTransform = selectedTransform
         let transform = activeTransform ?? MIDITransform()
-        let shouldSendToOutput = activeTransform == nil || alsoSendTransformedToOutput
-        let endpoint = shouldSendToOutput && hasSelectedDevice ? selectedDevice : nil
+        let endpoint = forwardIncomingMIDI && hasSelectedDevice ? selectedDevice : nil
         let inputOperation = inputBytes[0] & 0xF0
         let inputChannel = Int(inputBytes[0] & 0x0F)
         let inputPitch = inputBytes.count >= 2 ? Int(inputBytes[1]) : 0
@@ -792,13 +794,15 @@ struct ContentView: View {
                             ))
                         }
                     }
+                    Divider()
+                    Toggle("Send Incoming MIDI to Output", isOn: $model.forwardIncomingMIDI)
+                        .help("Send incoming MIDI to the selected output. Transforms are applied first when enabled.")
                 } label: {
                     DropdownMenuLabel(title: selectedDeviceName, expands: true)
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
-                .disabled(model.devices.isEmpty)
                 .accessibilityLabel("MIDI output device, \(selectedDeviceName)")
 
                 Menu {
@@ -859,8 +863,6 @@ struct ContentView: View {
             } else {
                 Text("No transform files")
             }
-            Divider()
-            Toggle("Also send to selected output", isOn: $model.alsoSendTransformedToOutput)
             Divider()
             Button("Open Transform Folder", systemImage: "folder") {
                 model.openTransformFolder()

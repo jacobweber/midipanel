@@ -6,7 +6,7 @@ Controls send MIDI messages to the selected CoreMIDI destination. Fine tuning us
 
 ## MIDI transforms
 
-The **Transform** menu applies a text transformation to incoming MIDI and publishes the transformed stream through the CoreMIDI virtual source **MidiPanel Transform**, which appears as a MIDI input in other apps. Enable **Also send to selected output** in the Transform menu to send transformed messages to the selected hardware output as well. When **None** is selected, incoming events go to the selected hardware output as usual. Choose **Documentation** in the Transform menu for the in-app guide, or **Open Transform Folder…** to edit scripts. Files in `~/Library/Application Support/MidiPanel/Transforms` with the `.miditransform` extension are loaded automatically.
+The **Transform** menu applies a text transformation to incoming MIDI and publishes the transformed stream through the CoreMIDI virtual source **MidiPanel Transform**, which appears as a MIDI input in other apps. The **Send Incoming MIDI to Output** setting in the output device menu controls whether incoming MIDI is also sent to the selected hardware output; messages are transformed first when a transform is selected. Turning **Send Incoming MIDI to Output** off does not affect the virtual source or MIDI messages sent by MidiPanel's controls. Choose **Documentation** in the Transform menu for the in-app guide, or **Open Transform Folder…** to edit scripts. Files in `~/Library/Application Support/MidiPanel/Transforms` with the `.miditransform` extension are loaded automatically.
 
 Each non-empty line is one command. Lines may end with a `#` comment. Commands:
 
