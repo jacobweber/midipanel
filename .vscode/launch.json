@@ -1,0 +1,24 @@
+{
+  "configurations": [
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:midipanel}",
+      "name": "Debug MidiPanel",
+      "target": "MidiPanel",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug MidiPanel"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:midipanel}",
+      "name": "Release MidiPanel",
+      "target": "MidiPanel",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release MidiPanel"
+    }
+  ]
+}
