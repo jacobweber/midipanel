@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { [weak self] in
                 guard let self else {
                     if setup.outputPort != 0 { MIDIPortDispose(setup.outputPort) }
+                    if setup.virtualSource != 0 { MIDIEndpointDispose(setup.virtualSource) }
                     if setup.client != 0 { MIDIClientDispose(setup.client) }
                     return
                 }

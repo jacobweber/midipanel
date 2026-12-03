@@ -8,6 +8,17 @@ import SwiftUI
 final class PanelModel: ObservableObject {
     private let maxInputMessages = 100
     private var isMonitoringInput = false
+    @Published private(set) var transformFiles: [MIDITransformFile] = []
+    @Published private(set) var transformFolderError: String?
+    @Published var selectedTransformPath: String? {
+        didSet {
+            if let selectedTransformPath {
+                UserDefaults.standard.set(selectedTransformPath, forKey: "selectedMIDITransform")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "selectedMIDITransform")
+            }
+        }
+    }
     @Published var devices: [MIDIOutputDevice] = []
     @Published var selectedDevice: MIDIEndpointRef = 0
     @Published var channel = 1
@@ -43,6 +54,33 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    private struct NoteKey: Hashable {
+        let source: String
+        let channel: Int
+        let note: Int
+    }
+
+    private struct ActiveNote {
+        let endpoint: MIDIEndpointRef?
+        let pitch: Int
+        let channel: Int
+        let shouldPublish: Bool
+        let echoCount: Int
+        let echoDelayMilliseconds: Int
+        let echoDecayPercent: Int
+        let durationMilliseconds: Int?
+    }
+
+    private var activeNotes: [NoteKey: [ActiveNote]] = [:]
+
+    var selectedTransform: MIDITransform? {
+        transformFiles.first { $0.id == selectedTransformPath }?.transform
+    }
+
+    var selectedTransformName: String {
+        transformFiles.first { $0.id == selectedTransformPath }?.name ?? "None"
+    }
+
     func clearInputMessages() {
         inputMessages.removeAll()
     }
@@ -70,6 +108,201 @@ final class PanelModel: ObservableObject {
 
     func stopMonitoringInput() {
         isMonitoringInput = false
+    }
+
+    func refreshTransformFiles() {
+        do {
+            let folder = transformFolderURL
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let urls = try FileManager.default.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles]
+            )
+            transformFiles = urls
+                .filter { $0.pathExtension.lowercased() == "miditransform" }
+                .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+                .map { url in
+                    do {
+                        let source = try String(contentsOf: url, encoding: .utf8)
+                        return MIDITransformFile(url: url, transform: try MIDITransform.parse(source), error: nil)
+                    } catch {
+                        NSLog("MidiPanel: unable to load transform %@: %@", url.lastPathComponent, error.localizedDescription)
+                        return MIDITransformFile(url: url, transform: nil, error: error.localizedDescription)
+                    }
+                }
+            transformFolderError = nil
+            if let selectedTransformPath,
+               !transformFiles.contains(where: { $0.id == selectedTransformPath && $0.transform != nil }) {
+                self.selectedTransformPath = nil
+            }
+        } catch {
+            transformFolderError = error.localizedDescription
+            NSLog("MidiPanel: unable to read transform folder: %@", error.localizedDescription)
+        }
+    }
+
+    func openTransformFolder() {
+        do {
+            try FileManager.default.createDirectory(at: transformFolderURL, withIntermediateDirectories: true)
+            guard NSWorkspace.shared.open(transformFolderURL) else {
+                transformFolderError = "The transform folder could not be opened."
+                NSLog("MidiPanel: unable to open transform folder")
+                return
+            }
+            transformFolderError = nil
+        } catch {
+            transformFolderError = error.localizedDescription
+            NSLog("MidiPanel: unable to open transform folder: %@", error.localizedDescription)
+        }
+    }
+
+    private var transformFolderURL: URL {
+        FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("MidiPanel", isDirectory: true)
+            .appendingPathComponent("Transforms", isDirectory: true)
+    }
+
+    private func forwardIncomingMessage(_ message: MIDIMessage) {
+        let inputBytes = message.bytes.split(separator: " ").compactMap { UInt8($0, radix: 16) }
+        guard !inputBytes.isEmpty, inputBytes.count == message.bytes.split(separator: " ").count else { return }
+        let activeTransform = selectedTransform
+        let transform = activeTransform ?? MIDITransform()
+        let endpoint = activeTransform == nil && hasSelectedDevice ? selectedDevice : nil
+        let inputOperation = inputBytes[0] & 0xF0
+        let inputChannel = Int(inputBytes[0] & 0x0F)
+        let inputPitch = inputBytes.count >= 2 ? Int(inputBytes[1]) : 0
+        let inputKey = NoteKey(source: message.source, channel: inputChannel, note: inputPitch)
+        let isInputNoteOff = inputBytes.count >= 3 &&
+            (inputOperation == 0x80 || (inputOperation == 0x90 && inputBytes[2] == 0))
+        guard endpoint != nil || activeTransform != nil ||
+            (isInputNoteOff && activeNotes[inputKey]?.isEmpty == false) else { return }
+
+        let bytes: [UInt8]
+        if let activeTransform {
+            if let transformedBytes = activeTransform.transformedMessage(inputBytes) {
+                bytes = transformedBytes
+            } else if isInputNoteOff, activeNotes[inputKey]?.isEmpty == false {
+                bytes = inputBytes
+            } else {
+                return
+            }
+        } else {
+            bytes = inputBytes
+        }
+        let shouldPublish = activeTransform != nil
+        guard bytes.count >= 3, bytes[0] < 0xF0 else {
+            sendForwarded(bytes, to: endpoint, publish: shouldPublish)
+            return
+        }
+
+        let operation = bytes[0] & 0xF0
+        guard operation == 0x80 || operation == 0x90 else {
+            sendForwarded(bytes, to: endpoint, publish: shouldPublish)
+            return
+        }
+
+        let outputChannel = Int(bytes[0] & 0x0F)
+        let isNoteOn = operation == 0x90 && bytes[2] > 0
+        let key = inputKey
+
+        if isNoteOn {
+            let activeNote = ActiveNote(
+                endpoint: endpoint,
+                pitch: Int(bytes[1]),
+                channel: outputChannel,
+                shouldPublish: shouldPublish,
+                echoCount: transform.echoCount,
+                echoDelayMilliseconds: transform.echoDelayMilliseconds,
+                echoDecayPercent: transform.echoDecayPercent,
+                durationMilliseconds: transform.durationMilliseconds
+            )
+            activeNotes[key, default: []].append(activeNote)
+            let status = 0x90 | UInt8(outputChannel)
+            sendForwarded([status, bytes[1], bytes[2]], to: endpoint, publish: shouldPublish)
+            if transform.echoCount > 0 {
+                for echo in 1...transform.echoCount {
+                    let velocity = echoVelocity(bytes[2], decayPercent: transform.echoDecayPercent, echo: echo)
+                    scheduleMIDISend(
+                        [status, bytes[1], velocity],
+                        afterMilliseconds: transform.echoDelayMilliseconds * echo,
+                        to: endpoint,
+                        publish: shouldPublish
+                    )
+                }
+            }
+            if let duration = transform.durationMilliseconds {
+                for echo in 0...transform.echoCount {
+                    scheduleMIDISend(
+                        [0x80 | UInt8(outputChannel), bytes[1], 0],
+                        afterMilliseconds: duration + transform.echoDelayMilliseconds * echo,
+                        to: endpoint,
+                        publish: shouldPublish
+                    )
+                }
+            }
+            return
+        }
+
+        guard var notes = activeNotes[key], !notes.isEmpty else {
+            sendForwarded(bytes, to: endpoint, publish: shouldPublish)
+            return
+        }
+        let note = notes.removeFirst()
+        if notes.isEmpty {
+            activeNotes.removeValue(forKey: key)
+        } else {
+            activeNotes[key] = notes
+        }
+        guard note.durationMilliseconds == nil else { return }
+
+        let offStatus = 0x80 | UInt8(note.channel)
+        sendForwarded(
+            [offStatus, UInt8(note.pitch), bytes[2]],
+            to: note.endpoint,
+            publish: note.shouldPublish
+        )
+        if note.echoCount > 0 {
+            for echo in 1...note.echoCount {
+                scheduleMIDISend(
+                    [offStatus, UInt8(note.pitch), bytes[2]],
+                    afterMilliseconds: note.echoDelayMilliseconds * echo,
+                    to: note.endpoint,
+                    publish: note.shouldPublish
+                )
+            }
+        }
+    }
+
+    private func sendForwarded(_ bytes: [UInt8], to endpoint: MIDIEndpointRef?, publish: Bool) {
+        if let endpoint {
+            midi.send(bytes, to: endpoint)
+        }
+        if publish {
+            midi.publish(bytes)
+        }
+    }
+
+    private func echoVelocity(_ velocity: UInt8, decayPercent: Int, echo: Int) -> UInt8 {
+        let scaled = Double(velocity) * pow(Double(decayPercent) / 100, Double(echo))
+        return UInt8(min(max(Int(scaled.rounded()), 1), 127))
+    }
+
+    private func scheduleMIDISend(
+        _ bytes: [UInt8],
+        afterMilliseconds delay: Int,
+        to endpoint: MIDIEndpointRef?,
+        publish: Bool
+    ) {
+        Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+            } catch {
+                return
+            }
+            self?.sendForwarded(bytes, to: endpoint, publish: publish)
+        }
     }
 
     private let midi: MIDIController
@@ -100,8 +333,11 @@ final class PanelModel: ObservableObject {
         devices = midi.devices
         selectedDevice = devices.first?.endpoint ?? 0
         midi.onMessage = { [weak self] message in
+            self?.forwardIncomingMessage(message)
             self?.appendInputMessage(message)
         }
+        selectedTransformPath = UserDefaults.standard.string(forKey: "selectedMIDITransform")
+        refreshTransformFiles()
         if let saved = UserDefaults.standard.dictionary(forKey: "shortcut"),
            let keyCode = saved["code"] as? Int,
            let modifiers = saved["mods"] as? Int,
@@ -111,7 +347,10 @@ final class PanelModel: ObservableObject {
             shortcut = Shortcut(keyCode: 46, modifiers: UInt32(controlKey | optionKey), label: "⌃⌥M")
         }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refreshDevices() }
+            Task { @MainActor in
+                self?.refreshDevices()
+                self?.refreshTransformFiles()
+            }
         }
     }
 
@@ -371,6 +610,7 @@ struct ContentView: View {
     @EnvironmentObject private var model: PanelModel
     @FocusState private var isProgramNumberFocused: Bool
     @State private var programNumberFrame = CGRect.zero
+    @State private var showingTransformDocumentation = false
     private let controllers: [ControllerDefinition] = [
         .init(name: "Modulation", controller: 1, symbol: "waveform.path", initialValue: 0),
         .init(name: "Volume", controller: 7, symbol: "speaker.wave.2", initialValue: 100),
@@ -399,13 +639,19 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             mainPanel
-                .opacity(model.showingSettings ? 0 : 1)
-                .allowsHitTesting(!model.showingSettings)
-                .accessibilityHidden(model.showingSettings)
+                .opacity(model.showingSettings || showingTransformDocumentation ? 0 : 1)
+                .allowsHitTesting(!model.showingSettings && !showingTransformDocumentation)
+                .accessibilityHidden(model.showingSettings || showingTransformDocumentation)
             shortcutSettings
-                .opacity(model.showingSettings ? 1 : 0)
-                .allowsHitTesting(model.showingSettings)
-                .accessibilityHidden(!model.showingSettings)
+                .opacity(model.showingSettings && !showingTransformDocumentation ? 1 : 0)
+                .allowsHitTesting(model.showingSettings && !showingTransformDocumentation)
+                .accessibilityHidden(!model.showingSettings || showingTransformDocumentation)
+            if showingTransformDocumentation {
+                TransformDocumentationView {
+                    showingTransformDocumentation = false
+                }
+                .zIndex(1)
+            }
         }
         .frame(width: 390, height: 700)
         .background(.clear)
@@ -490,54 +736,110 @@ struct ContentView: View {
     }
 
     private var routing: some View {
-        HStack(spacing: 8) {
-            Menu {
-                if model.devices.isEmpty {
-                    Text("No MIDI devices")
-                } else {
-                    ForEach(model.devices) { device in
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Menu {
+                    if model.devices.isEmpty {
+                        Text("No MIDI devices")
+                    } else {
+                        ForEach(model.devices) { device in
+                            Button {
+                                model.selectedDevice = device.endpoint
+                            } label: {
+                                if model.selectedDevice == device.endpoint {
+                                    Label(device.name, systemImage: "checkmark")
+                                } else {
+                                    Text(device.name)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    DropdownMenuLabel(title: selectedDeviceName, expands: true)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .disabled(model.devices.isEmpty)
+
+                Menu {
+                    ForEach(1...16, id: \.self) { channel in
                         Button {
-                            model.selectedDevice = device.endpoint
+                            model.channel = channel
                         } label: {
-                            if model.selectedDevice == device.endpoint {
-                                Label(device.name, systemImage: "checkmark")
+                            if model.channel == channel {
+                                Label("Channel \(channel)", systemImage: "checkmark")
                             } else {
-                                Text(device.name)
+                                Text("Channel \(channel)")
+                            }
+                        }
+                    }
+                } label: {
+                    DropdownMenuLabel(title: "Channel \(model.channel)")
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(height: 38)
+                .accessibilityLabel("MIDI channel \(model.channel)")
+            }
+            .frame(height: 38)
+            transformMenu
+        }
+    }
+
+    private var transformMenu: some View {
+        Menu {
+            Button {
+                model.selectedTransformPath = nil
+            } label: {
+                if model.selectedTransformPath == nil {
+                    Label("None", systemImage: "checkmark")
+                } else {
+                    Text("None")
+                }
+            }
+            if !model.transformFiles.isEmpty {
+                Divider()
+                ForEach(model.transformFiles) { file in
+                    if let error = file.error {
+                        Button("\(file.name) — \(error)") {}
+                            .disabled(true)
+                    } else {
+                        Button {
+                            model.selectedTransformPath = file.id
+                        } label: {
+                            if model.selectedTransformPath == file.id {
+                                Label(file.name, systemImage: "checkmark")
+                            } else {
+                                Text(file.name)
                             }
                         }
                     }
                 }
-            } label: {
-                DropdownMenuLabel(title: selectedDeviceName, expands: true)
+            } else if let error = model.transformFolderError {
+                Text(error)
+            } else {
+                Text("No transform files")
             }
-            .environment(\.layoutDirection, .leftToRight)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .frame(maxWidth: .infinity, minHeight: 38)
-            .disabled(model.devices.isEmpty)
-
-            Menu {
-                ForEach(1...16, id: \.self) { channel in
-                    Button {
-                        model.channel = channel
-                    } label: {
-                        if model.channel == channel {
-                            Label("Channel \(channel)", systemImage: "checkmark")
-                        } else {
-                            Text("Channel \(channel)")
-                        }
-                    }
-                }
-            } label: {
-                DropdownMenuLabel(title: "Channel \(model.channel)")
+            Divider()
+            Button("Open Transform Folder…", systemImage: "folder") {
+                model.openTransformFolder()
             }
-            .environment(\.layoutDirection, .leftToRight)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .frame(height: 38)
-            .accessibilityLabel("MIDI channel \(model.channel)")
+            Divider()
+            Button("Documentation", systemImage: "book") {
+                showingTransformDocumentation = true
+            }
+        } label: {
+            DropdownMenuLabel(title: "Transform: \(model.selectedTransformName)", expands: true)
         }
-        .frame(height: 38)
+        .environment(\.layoutDirection, .leftToRight)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .frame(maxWidth: .infinity, minHeight: 34)
+        .accessibilityLabel("Transform, \(model.selectedTransformName)")
+        .help(model.transformFolderError ?? "Choose an incoming MIDI transform")
     }
 
     private var selectedDeviceName: String {

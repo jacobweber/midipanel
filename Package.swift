@@ -6,6 +6,11 @@ let package = Package(
     platforms: [.macOS(.v13)],
     products: [.executable(name: "MidiPanel", targets: ["MidiPanel"])],
     targets: [
-        .executableTarget(name: "MidiPanel", path: "Sources/MidiPanel"),
+        .executableTarget(
+            name: "MidiPanel",
+            path: "Sources/MidiPanel",
+            resources: [.process("Resources")]
+        ),
+        .testTarget(name: "MidiPanelTests", dependencies: ["MidiPanel"], path: "Tests/MidiPanelTests"),
     ]
 )

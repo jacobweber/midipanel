@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.5;
+      color: #e8e8ed;
+      background: #202024;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      overflow-wrap: anywhere;
+    }
+
+    h1, h2 {
+      line-height: 1.2;
+      color: #ffffff;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 23px;
+    }
+
+    h2 {
+      margin: 25px 0 10px;
+      font-size: 18px;
+    }
+
+    p, ul {
+      margin: 0 0 13px;
+    }
+
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+
+    p code, td code {
+      padding: 2px 4px;
+      border-radius: 4px;
+      background: #34343a;
+    }
+
+    pre {
+      box-sizing: border-box;
+      margin: 12px 0 18px;
+      padding: 12px;
+      border: 1px solid #414149;
+      border-radius: 8px;
+      background: #17171a;
+      color: #f0f0f5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+    }
+
+    th, td {
+      padding: 8px 6px;
+      border-bottom: 1px solid #414149;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <h1>MIDI Transform Documentation</h1>
+
+  <p>MidiPanel reads <code>.miditransform</code> scripts from <code>~/Library/Application Support/MidiPanel/Transforms</code>. Choose a script from the <strong>Transform</strong> menu to apply it to incoming MIDI.</p>
+
+  <p>When a transform is selected, MidiPanel publishes the resulting MIDI through the CoreMIDI virtual source <strong>MidiPanel Transform</strong>. Select that source as a MIDI input in another app. Transformed events are sent to the virtual source only, not to the selected hardware output. With <strong>None</strong> selected, incoming events are forwarded to the selected hardware output as usual.</p>
+
+  <h2>Script format</h2>
+  <p>Each command goes on its own line. Blank lines are ignored. Lines starting with <code>#</code> and trailing <code>#</code> comments are ignored.</p>
+
+  <pre><code># Raise notes by an octave, remap one note, and add two echoes.
+map 48 64
+transpose 12
+echo 2 180 65
+duration 450</code></pre>
+
+  <h2>Commands</h2>
+  <table>
+    <thead>
+      <tr><th>Command</th><th>Effect</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>transpose &lt;semitones&gt;</code></td><td>Shift notes by -127 to 127 semitones.</td></tr>
+      <tr><td><code>map &lt;input-note&gt; &lt;output-note&gt;</code></td><td>Map note numbers 0–127. Mapping is applied before transposition; the result is clamped to 0–127.</td></tr>
+      <tr><td><code>filter channel &lt;channel&gt;</code></td><td>Pass channel messages from only the specified input channel, 1–16.</td></tr>
+      <tr><td><code>filter note &lt;min&gt; &lt;max&gt;</code></td><td>Pass note-on and note-off messages in the inclusive input-note range, 0–127.</td></tr>
+      <tr><td><code>channel &lt;input&gt; &lt;output&gt;</code></td><td>Remap a MIDI channel, 1–16.</td></tr>
+      <tr><td><code>mapcc &lt;input-cc&gt; &lt;output-cc&gt;</code></td><td>Remap a Control Change number, 0–127; its value is unchanged.</td></tr>
+      <tr><td><code>velocity &lt;percent&gt;</code></td><td>Scale nonzero note velocities by 1–200 percent and clamp the result to 1–127. Zero-velocity note-ons stay zero.</td></tr>
+      <tr><td><code>duration &lt;milliseconds&gt;</code></td><td>Set note length to 1–60000 milliseconds.</td></tr>
+      <tr><td><code>echo &lt;count&gt; &lt;delay-ms&gt; &lt;decay-percent&gt;</code></td><td>Add 0–16 repeats. Each repeat is delayed by another <code>delay-ms</code>; its velocity is multiplied by <code>decay-percent</code> (1–100) for each repeat.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Channel and note filters can be combined. Channel filtering uses the incoming channel, before channel remapping. Repeated mappings replace the earlier mapping for that input; repeated filters or scalar commands use the last value. Messages not changed or filtered by these commands pass through unchanged.</p>
+
+  <h2>Validation</h2>
+  <p>Channel numbers must be 1–16; note, controller, and velocity values must be within the ranges above. Invalid scripts are disabled in the Transform menu and show a line-numbered error.</p>
+</body>
+</html>

@@ -11,6 +11,7 @@ struct MIDIOutputDevice: Identifiable, Hashable, Sendable {
 struct MIDIControllerSetup: Sendable {
     let client: MIDIClientRef
     let outputPort: MIDIPortRef
+    let virtualSource: MIDIEndpointRef
     let devices: [MIDIOutputDevice]
 }
 
@@ -61,7 +62,7 @@ enum MIDIControllerFactory {
         let clientStatus = MIDIClientCreate("MidiPanel" as CFString, nil, nil, &client)
         guard clientStatus == noErr else {
             NSLog("MidiPanel: unable to create CoreMIDI client (%d)", clientStatus)
-            return MIDIControllerSetup(client: 0, outputPort: 0, devices: readDevices())
+            return MIDIControllerSetup(client: 0, outputPort: 0, virtualSource: 0, devices: readDevices())
         }
 
         var outputPort = MIDIPortRef()
@@ -69,10 +70,22 @@ enum MIDIControllerFactory {
         guard portStatus == noErr else {
             NSLog("MidiPanel: unable to create CoreMIDI output port (%d)", portStatus)
             MIDIClientDispose(client)
-            return MIDIControllerSetup(client: 0, outputPort: 0, devices: readDevices())
+            return MIDIControllerSetup(client: 0, outputPort: 0, virtualSource: 0, devices: readDevices())
         }
 
-        return MIDIControllerSetup(client: client, outputPort: outputPort, devices: readDevices())
+        var virtualSource = MIDIEndpointRef()
+        let sourceStatus = MIDISourceCreate(client, "MidiPanel Transform" as CFString, &virtualSource)
+        if sourceStatus != noErr {
+            NSLog("MidiPanel: unable to create virtual MIDI source (%d)", sourceStatus)
+            virtualSource = 0
+        }
+
+        return MIDIControllerSetup(
+            client: client,
+            outputPort: outputPort,
+            virtualSource: virtualSource,
+            devices: readDevices()
+        )
     }
 
     static func readDevices() -> [MIDIOutputDevice] {
@@ -99,6 +112,7 @@ final class MIDIController: ObservableObject {
 
     private var client: MIDIClientRef
     private var outputPort: MIDIPortRef
+    private let virtualSource: MIDIEndpointRef
     private var inputPort: MIDIPortRef = 0
     private var connectedSources = Set<MIDIEndpointRef>()
     private var sourceNames: [MIDIEndpointRef: String] = [:]
@@ -109,6 +123,7 @@ final class MIDIController: ObservableObject {
     init(setup: MIDIControllerSetup) {
         client = setup.client
         outputPort = setup.outputPort
+        virtualSource = setup.virtualSource
         devices = setup.devices
 
         let status = MIDIInputPortCreate(
@@ -128,6 +143,7 @@ final class MIDIController: ObservableObject {
     deinit {
         if inputPort != 0 { MIDIPortDispose(inputPort) }
         if outputPort != 0 { MIDIPortDispose(outputPort) }
+        if virtualSource != 0 { MIDIEndpointDispose(virtualSource) }
         if client != 0 { MIDIClientDispose(client) }
     }
 
@@ -142,7 +158,7 @@ final class MIDIController: ObservableObject {
             let source = MIDIGetSource(index)
             guard source != 0 else { continue }
             currentSources.insert(source)
-            guard !connectedSources.contains(source) else { continue }
+            guard source != virtualSource, !connectedSources.contains(source) else { continue }
 
             var name: Unmanaged<CFString>?
             let nameStatus = MIDIObjectGetStringProperty(source, kMIDIPropertyDisplayName, &name)
@@ -407,6 +423,24 @@ final class MIDIController: ObservableObject {
             if status != noErr {
                 NSLog("MidiPanel: MIDI send failed (%d)", status)
             }
+        }
+    }
+
+    func publish(_ bytes: [UInt8]) {
+        guard virtualSource != 0, !bytes.isEmpty, bytes.count <= 256 else { return }
+        var packetList = MIDIPacketList(numPackets: 0, packet: MIDIPacket())
+        bytes.withUnsafeBufferPointer { buffer in
+            guard let baseAddress = buffer.baseAddress else { return }
+            let packet = MIDIPacketListInit(&packetList)
+            MIDIPacketListAdd(
+                &packetList,
+                MemoryLayout<MIDIPacketList>.size,
+                packet,
+                0,
+                bytes.count,
+                baseAddress
+            )
+            MIDIReceived(virtualSource, &packetList)
         }
     }
 

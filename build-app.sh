@@ -25,6 +25,12 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BIN_DIR/MidiPanel" "$APP_DIR/Contents/MacOS/MidiPanel"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+RESOURCE_BUNDLE="$BIN_DIR/MidiPanel_MidiPanel.bundle"
+if [[ ! -d "$RESOURCE_BUNDLE" ]]; then
+  echo "Missing MidiPanel resource bundle: $RESOURCE_BUNDLE" >&2
+  exit 1
+fi
+cp -R "$RESOURCE_BUNDLE" "$APP_DIR/Contents/Resources/"
 
 codesign --force --deep --sign - "$APP_DIR"
 
