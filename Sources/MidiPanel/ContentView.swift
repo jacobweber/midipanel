@@ -775,8 +775,10 @@ struct ContentView: View {
     }
 
     private var routing: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("OUTPUT").sectionCaption
+                Spacer()
                 Menu {
                     if model.devices.isEmpty {
                         Text("No MIDI devices")
@@ -800,6 +802,7 @@ struct ContentView: View {
                 .menuIndicator(.hidden)
                 .frame(maxWidth: .infinity, minHeight: 38)
                 .disabled(model.devices.isEmpty)
+                .accessibilityLabel("MIDI output device, \(selectedDeviceName)")
 
                 Menu {
                     ForEach(1...16, id: \.self) { channel in
@@ -819,10 +822,14 @@ struct ContentView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .frame(height: 38)
-                .accessibilityLabel("MIDI channel \(model.channel)")
+                .accessibilityLabel("MIDI output channel \(model.channel)")
             }
             .frame(height: 38)
-            transformMenu
+            HStack {
+                Text("TRANSFORM").sectionCaption
+                Spacer()
+                transformMenu
+            }
         }
     }
 
@@ -867,7 +874,7 @@ struct ContentView: View {
                 showingTransformDocumentation = true
             }
         } label: {
-            DropdownMenuLabel(title: "Transform: \(model.selectedTransformName)", expands: true)
+            DropdownMenuLabel(title: model.selectedTransformName, expands: true)
         }
         .environment(\.layoutDirection, .leftToRight)
         .menuStyle(.borderlessButton)
