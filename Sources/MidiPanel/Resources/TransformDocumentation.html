@@ -112,6 +112,7 @@ duration 450</code></pre>
       <tr><td><code>mapcc &lt;input-cc&gt; &lt;output-cc&gt;</code></td><td>Remap a Control Change number, 0–127; its value is unchanged.</td></tr>
       <tr><td><code>mapccvalue &lt;cc&gt; &lt;in-min&gt; &lt;in-max&gt; &lt;out-min&gt; &lt;out-max&gt;</code></td><td>Linearly map the incoming CC value range to the output range (0–127). Input values outside the range are clamped. This uses the incoming CC number, before <code>mapcc</code>.</td></tr>
       <tr><td><code>velocity &lt;percent&gt;</code></td><td>Scale nonzero note velocities by 1–200 percent and clamp the result to 1–127. Zero-velocity note-ons stay zero.</td></tr>
+      <tr><td><code>random-velocity &lt;min&gt; &lt;max&gt;</code></td><td>Choose an inclusive random velocity, 1–127, for each nonzero note-on. Applied before <code>velocity</code> and <code>velocitycurve</code>.</td></tr>
       <tr><td><code>velocitycurve &lt;exponent&gt;</code></td><td>Apply an exponent curve (0.1–4.0) after <code>velocity</code>; values below 1 increase softer velocities, values above 1 reduce them.</td></tr>
       <tr><td><code>duration &lt;milliseconds&gt;</code></td><td>Set note length to 1–60000 milliseconds.</td></tr>
       <tr><td><code>echo &lt;count&gt; &lt;delay-ms&gt; &lt;decay-percent&gt;</code></td><td>Add 0–16 repeats. Each repeat is delayed by another <code>delay-ms</code>; its velocity is multiplied by <code>decay-percent</code> (1–100) for each repeat.</td></tr>

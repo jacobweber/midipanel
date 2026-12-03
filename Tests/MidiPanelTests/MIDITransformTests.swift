@@ -84,10 +84,25 @@ final class MIDITransformTests: XCTestCase {
         XCTAssertEqual(transform.transformedMessage([0xB0, 1, 127]), [0xB0, 74, 0])
     }
 
+    func testRandomizesNonzeroNoteOnVelocityWithinConfiguredRange() throws {
+        let transform = try MIDITransform.parse("random-velocity 40 80")
+
+        for _ in 0..<100 {
+            let message = try XCTUnwrap(transform.transformedMessage([0x90, 60, 100]))
+            XCTAssertEqual(message[0...1], [0x90, 60])
+            XCTAssertTrue((40...80).contains(Int(message[2])))
+        }
+
+        XCTAssertEqual(transform.transformedMessage([0x90, 60, 0]), [0x90, 60, 0])
+        XCTAssertEqual(transform.transformedMessage([0x80, 60, 100]), [0x80, 60, 100])
+    }
+
     func testRejectsInvalidScaleAndControllerValueRanges() {
         XCTAssertThrowsError(try MIDITransform.parse("scale 0 dorian"))
         XCTAssertThrowsError(try MIDITransform.parse("mapccvalue 1 64 64 0 127"))
         XCTAssertThrowsError(try MIDITransform.parse("mapccvalue 1 127 127 0 127"))
+        XCTAssertThrowsError(try MIDITransform.parse("random-velocity 0 80"))
+        XCTAssertThrowsError(try MIDITransform.parse("random-velocity 80 40"))
     }
 
     func testRejectsUnknownCommandsWithLineNumber() {

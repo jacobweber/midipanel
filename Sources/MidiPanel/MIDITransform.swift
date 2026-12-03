@@ -12,6 +12,7 @@ struct MIDITransform: Sendable {
     var filteredChannel: Int?
     var filteredNoteRange: ClosedRange<Int>?
     var filteredVelocityRange: ClosedRange<Int>?
+    var randomVelocityRange: ClosedRange<Int>?
     var velocityPercent = 100
     var velocityCurve: Double?
     var durationMilliseconds: Int?
@@ -55,7 +56,10 @@ struct MIDITransform: Sendable {
             if let filteredNoteRange, !filteredNoteRange.contains(note) { return nil }
             transformed[1] = UInt8(transformedNote(note, channel: channel))
             if bytes[2] > 0 {
-                var velocity = min(max((Int(bytes[2]) * velocityPercent + 50) / 100, 1), 127)
+                let inputVelocity = operation == 0x90
+                    ? randomVelocityRange.map { Int.random(in: $0) } ?? Int(bytes[2])
+                    : Int(bytes[2])
+                var velocity = min(max((inputVelocity * velocityPercent + 50) / 100, 1), 127)
                 if let velocityCurve {
                     velocity = Int((pow(Double(velocity) / 127, velocityCurve) * 127).rounded())
                 }
@@ -199,6 +203,13 @@ struct MIDITransform: Sendable {
                     throw MIDITransformError.invalidArgument(line: lineNumber, command: parts[0])
                 }
                 transform.velocityPercent = try integer(1, range: 1...200)
+            case "random-velocity":
+                guard parts.count == 3 else {
+                    throw MIDITransformError.invalidArgument(line: lineNumber, command: parts[0])
+                }
+                let lowerBound = try integer(1, range: 1...127)
+                let upperBound = try integer(2, range: lowerBound...127)
+                transform.randomVelocityRange = lowerBound...upperBound
             case "velocitycurve":
                 guard parts.count == 2, let exponent = Double(parts[1]), (0.1...4).contains(exponent) else {
                     throw MIDITransformError.invalidArgument(line: lineNumber, command: parts[0])
