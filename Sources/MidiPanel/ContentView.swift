@@ -727,7 +727,7 @@ struct ContentView: View {
             routing
             .padding(.horizontal, 18)
             .padding(.top, 14)
-            .padding(.bottom, 4)
+            .padding(.bottom, 16)
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     messageMonitorSection
@@ -795,9 +795,9 @@ struct ContentView: View {
     }
 
     private var routing: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("INPUT").sectionCaption
+                Text("INPUT").sectionCaption.frame(width: 80, alignment: .leading)
                 Spacer()
                 Menu {
                     Toggle("All Inputs", isOn: Binding(
@@ -858,7 +858,7 @@ struct ContentView: View {
                 .accessibilityLabel("MIDI input channel, \(selectedInputChannelName)")
             }
             HStack {
-                Text("OUTPUT").sectionCaption
+                Text("OUTPUT").sectionCaption.frame(width: 80, alignment: .leading)
                 Spacer()
                 Menu {
                     if model.devices.isEmpty {
@@ -906,7 +906,7 @@ struct ContentView: View {
                 .accessibilityLabel("MIDI output channel \(model.channel)")
             }
             HStack {
-                Text("TRANSFORM").sectionCaption
+                Text("TRANSFORM").sectionCaption.frame(width: 80, alignment: .leading)
                 Spacer()
                 transformMenu
             }
@@ -957,7 +957,6 @@ struct ContentView: View {
         .environment(\.layoutDirection, .leftToRight)
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .frame(maxWidth: .infinity, minHeight: 34)
         .accessibilityLabel("Transform, \(model.selectedTransformName)")
         .help(model.transformFolderError ?? "Choose an incoming MIDI transform")
     }
@@ -1007,6 +1006,7 @@ struct ContentView: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Color.accentColor)
                     .accessibilityLabel(model.isInputMonitorPaused ? "Resume MIDI monitor" : "Pause MIDI monitor")
+                    .frame(width: 50)
             }
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: true) {
