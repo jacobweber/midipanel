@@ -12,6 +12,7 @@
 		2A9345E0D0EDD68FFCED33DF /* HotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F144F80FCC0F04C4812A5328 /* HotKey.swift */; };
 		2ADAAEAFCE2DD0199E863DE2 /* TransformDocumentation.html in Resources */ = {isa = PBXBuildFile; fileRef = 291376A9DCF0103D7234B546 /* TransformDocumentation.html */; };
 		7423E2D236723B7EEF420070 /* MIDITransformTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDE7FCC8C2C6D19523729100 /* MIDITransformTests.swift */; };
+		A86D191E6C224D69B6D35213 /* PanelModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86D191E6C224D69B6D35214 /* PanelModel.swift */; };
 		C326C07DE2EFB3F408AD4FF3 /* MidiPanelApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03C0ED511A8A65F704D7FCC /* MidiPanelApp.swift */; };
 		CE9E18ACD985A76D59329B68 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ADDF27D9AF5D623968F58B4 /* ContentView.swift */; };
 		F797434E254C9583481363D1 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 84C832E217477D2245DE610D /* AppIcon.icns */; };
@@ -35,6 +36,7 @@
 		71C9BC46F402375EF0C14A6E /* MidiPanel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MidiPanel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7FD22DEB94F061F66FC16C6C /* MIDIController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDIController.swift; sourceTree = "<group>"; };
 		84C832E217477D2245DE610D /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		A86D191E6C224D69B6D35214 /* PanelModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelModel.swift; sourceTree = "<group>"; };
 		C75E83107905E57F167D922A /* TransformDocumentationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransformDocumentationView.swift; sourceTree = "<group>"; };
 		CDE7FCC8C2C6D19523729100 /* MIDITransformTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDITransformTests.swift; sourceTree = "<group>"; };
 		D22A61A5A4C2BF075490BBB6 /* MidiPanelTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MidiPanelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -47,6 +49,7 @@
 			isa = PBXGroup;
 			children = (
 				0ADDF27D9AF5D623968F58B4 /* ContentView.swift */,
+				A86D191E6C224D69B6D35214 /* PanelModel.swift */,
 				F144F80FCC0F04C4812A5328 /* HotKey.swift */,
 				7FD22DEB94F061F66FC16C6C /* MIDIController.swift */,
 				E03C0ED511A8A65F704D7FCC /* MidiPanelApp.swift */,
@@ -199,6 +202,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CE9E18ACD985A76D59329B68 /* ContentView.swift in Sources */,
+				A86D191E6C224D69B6D35213 /* PanelModel.swift in Sources */,
 				2A9345E0D0EDD68FFCED33DF /* HotKey.swift in Sources */,
 				023E7E92995907F6C3D14B0E /* MIDIController.swift in Sources */,
 				11C1F4514BFD364BB70A181E /* MIDITransform.swift in Sources */,
