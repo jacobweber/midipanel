@@ -9,6 +9,7 @@ let package = Package(
         .executableTarget(
             name: "MidiPanel",
             path: "Sources/MidiPanel",
+            // For a full .app build, use MidiPanel.xcodeproj and build-app.sh.
             resources: [.process("Resources")]
         ),
         .testTarget(name: "MidiPanelTests", dependencies: ["MidiPanel"], path: "Tests/MidiPanelTests"),

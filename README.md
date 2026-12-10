@@ -45,9 +45,13 @@ duration 450
 
 ```bash
 swift run                  # run from the terminal
-./build-app.sh             # universal dist/MidiPanel.app
-./build-app.sh --native    # build for the current architecture
+swift test                 # run Swift package tests
+xcodegen generate          # regenerate MidiPanel.xcodeproj from project.yml
+./build-app.sh             # archive and export dist/MidiPanel.app
+./build-app.sh --native    # build only for the current architecture
 ```
+
+The checked-in Xcode project is generated from `project.yml`. Regenerate it after adding, renaming, or removing source, test, or resource files so the project stays in sync. Xcode builds and previews use the app target; SwiftPM is retained for command-line runs and package tests.
 
 ## Xcode previews
 

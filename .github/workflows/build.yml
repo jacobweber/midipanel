@@ -1,0 +1,45 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select --switch /Applications/Xcode_16.4.app
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Run tests
+        run: swift test
+
+      - name: Build app
+        run: bash build-app.sh --clean
+
+      - name: Package app
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/MidiPanel.app dist/MidiPanel.zip
+          shasum -a 256 dist/MidiPanel.zip > dist/MidiPanel.zip.sha256
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MidiPanel-${{ github.sha }}
+          path: |
+            dist/MidiPanel.zip
+            dist/MidiPanel.zip.sha256
+          if-no-files-found: error

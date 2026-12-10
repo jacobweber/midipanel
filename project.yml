@@ -1,11 +1,18 @@
 name: MidiPanel
 options:
+  bundleIdPrefix: com.jacobweber
+  xcodeVersion: "15.0"
   deploymentTarget:
     macOS: "13.0"
+  generateEmptyDirectories: true
+
 settings:
   base:
-    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
     MACOSX_DEPLOYMENT_TARGET: "13.0"
+
 targets:
   MidiPanel:
     type: application
@@ -14,11 +21,36 @@ targets:
       - path: Sources/MidiPanel
         excludes:
           - Resources
-    resources:
       - path: Sources/MidiPanel/Resources/TransformDocumentation.html
+        buildPhase: resources
       - path: Resources/AppIcon.icns
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jacobweber.MidiPanel
         INFOPLIST_FILE: Resources/Info.plist
         ENABLE_DEBUG_DYLIB: YES
+        OTHER_SWIFT_FLAGS: -package-name MidiPanel
+    scheme:
+      testTargets:
+        - MidiPanelTests
+      run:
+        config: Debug
+      profile:
+        config: Release
+
+  MidiPanelTests:
+    type: bundle.unit-test
+    platform: macOS
+    dependencies:
+      - target: MidiPanel
+    sources:
+      - path: Tests/MidiPanelTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jacobweber.MidiPanelTests
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/MidiPanel.app/Contents/MacOS/MidiPanel
+    scheme:
+      testTargets: []

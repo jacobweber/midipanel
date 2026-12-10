@@ -10,17 +10,34 @@
 		023E7E92995907F6C3D14B0E /* MIDIController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD22DEB94F061F66FC16C6C /* MIDIController.swift */; };
 		11C1F4514BFD364BB70A181E /* MIDITransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F45318CBE53E8EF11085AD2 /* MIDITransform.swift */; };
 		2A9345E0D0EDD68FFCED33DF /* HotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F144F80FCC0F04C4812A5328 /* HotKey.swift */; };
+		2ADAAEAFCE2DD0199E863DE2 /* TransformDocumentation.html in Resources */ = {isa = PBXBuildFile; fileRef = 291376A9DCF0103D7234B546 /* TransformDocumentation.html */; };
+		7423E2D236723B7EEF420070 /* MIDITransformTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDE7FCC8C2C6D19523729100 /* MIDITransformTests.swift */; };
 		C326C07DE2EFB3F408AD4FF3 /* MidiPanelApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03C0ED511A8A65F704D7FCC /* MidiPanelApp.swift */; };
 		CE9E18ACD985A76D59329B68 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ADDF27D9AF5D623968F58B4 /* ContentView.swift */; };
+		F797434E254C9583481363D1 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 84C832E217477D2245DE610D /* AppIcon.icns */; };
 		FBBB4A215FFF4FBD87870AF8 /* TransformDocumentationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C75E83107905E57F167D922A /* TransformDocumentationView.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		BC090BA145E3B27ED8CBABCC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5F33371AEEC0363A7321B2E0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 75E119FD9FCA28ECD00BC94A;
+			remoteInfo = MidiPanel;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		0ADDF27D9AF5D623968F58B4 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		291376A9DCF0103D7234B546 /* TransformDocumentation.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = TransformDocumentation.html; sourceTree = "<group>"; };
 		3F45318CBE53E8EF11085AD2 /* MIDITransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDITransform.swift; sourceTree = "<group>"; };
 		71C9BC46F402375EF0C14A6E /* MidiPanel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MidiPanel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7FD22DEB94F061F66FC16C6C /* MIDIController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDIController.swift; sourceTree = "<group>"; };
+		84C832E217477D2245DE610D /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		C75E83107905E57F167D922A /* TransformDocumentationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransformDocumentationView.swift; sourceTree = "<group>"; };
+		CDE7FCC8C2C6D19523729100 /* MIDITransformTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MIDITransformTests.swift; sourceTree = "<group>"; };
+		D22A61A5A4C2BF075490BBB6 /* MidiPanelTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MidiPanelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E03C0ED511A8A65F704D7FCC /* MidiPanelApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MidiPanelApp.swift; sourceTree = "<group>"; };
 		F144F80FCC0F04C4812A5328 /* HotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKey.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -44,26 +61,75 @@
 			isa = PBXGroup;
 			children = (
 				1CF9089D505EE122AB7E4753 /* MidiPanel */,
+				BADC63FB5EE2E5FD31E7C402 /* MidiPanelTests */,
+				BB73241728DAE03C1D02E930 /* Resources */,
+				613D1CA2ABB4AA1B76F573AE /* Resources */,
 				7B8B1E0DB6EEECE51EF1A3BC /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		613D1CA2ABB4AA1B76F573AE /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				291376A9DCF0103D7234B546 /* TransformDocumentation.html */,
+			);
+			name = Resources;
+			path = Sources/MidiPanel/Resources;
 			sourceTree = "<group>";
 		};
 		7B8B1E0DB6EEECE51EF1A3BC /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				71C9BC46F402375EF0C14A6E /* MidiPanel.app */,
+				D22A61A5A4C2BF075490BBB6 /* MidiPanelTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		BADC63FB5EE2E5FD31E7C402 /* MidiPanelTests */ = {
+			isa = PBXGroup;
+			children = (
+				CDE7FCC8C2C6D19523729100 /* MIDITransformTests.swift */,
+			);
+			name = MidiPanelTests;
+			path = Tests/MidiPanelTests;
+			sourceTree = "<group>";
+		};
+		BB73241728DAE03C1D02E930 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				84C832E217477D2245DE610D /* AppIcon.icns */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		487E588E43271E1A48F2AD49 /* MidiPanelTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9D20724E3AD63939FD4E8DBF /* Build configuration list for PBXNativeTarget "MidiPanelTests" */;
+			buildPhases = (
+				C86DEF985DE9A45CDED4679C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B1FEC3F5F9A18337FDB4AEE6 /* PBXTargetDependency */,
+			);
+			name = MidiPanelTests;
+			packageProductDependencies = (
+			);
+			productName = MidiPanelTests;
+			productReference = D22A61A5A4C2BF075490BBB6 /* MidiPanelTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		75E119FD9FCA28ECD00BC94A /* MidiPanel */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1CCE490B76124018FE843DF2 /* Build configuration list for PBXNativeTarget "MidiPanel" */;
 			buildPhases = (
 				E3E382EE45B02B7C3902DAFB /* Sources */,
+				2C33594FFB090512C8B554B1 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -83,7 +149,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1500;
 				TargetAttributes = {
 				};
 			};
@@ -102,11 +168,32 @@
 			projectRoot = "";
 			targets = (
 				75E119FD9FCA28ECD00BC94A /* MidiPanel */,
+				487E588E43271E1A48F2AD49 /* MidiPanelTests */,
 			);
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		2C33594FFB090512C8B554B1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F797434E254C9583481363D1 /* AppIcon.icns in Resources */,
+				2ADAAEAFCE2DD0199E863DE2 /* TransformDocumentation.html in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
+		C86DEF985DE9A45CDED4679C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7423E2D236723B7EEF420070 /* MIDITransformTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E3E382EE45B02B7C3902DAFB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -122,7 +209,32 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		B1FEC3F5F9A18337FDB4AEE6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 75E119FD9FCA28ECD00BC94A /* MidiPanel */;
+			targetProxy = BC090BA145E3B27ED8CBABCC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		15F36EC8C3732DD03A055CF3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobweber.MidiPanelTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MidiPanel.app/Contents/MacOS/MidiPanel";
+			};
+			name = Release;
+		};
 		573AF6E65685A5BDB8EEF38D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -134,8 +246,26 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_SWIFT_FLAGS = "-package-name MidiPanel";
 				PRODUCT_BUNDLE_IDENTIFIER = com.jacobweber.MidiPanel;
 				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		7C18560A5F25A378F7AE0F00 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobweber.MidiPanelTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MidiPanel.app/Contents/MacOS/MidiPanel";
 			};
 			name = Debug;
 		};
@@ -173,6 +303,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -185,13 +316,14 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 5.9;
 			};
 			name = Release;
 		};
@@ -229,6 +361,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -247,6 +380,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -254,7 +388,7 @@
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 5.9;
 			};
 			name = Debug;
 		};
@@ -269,6 +403,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_SWIFT_FLAGS = "-package-name MidiPanel";
 				PRODUCT_BUNDLE_IDENTIFIER = com.jacobweber.MidiPanel;
 				SDKROOT = macosx;
 			};
@@ -291,6 +426,15 @@
 			buildConfigurations = (
 				971FC75F1456D4BB3A401514 /* Debug */,
 				92B78C3A56AEB999CD339D7A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9D20724E3AD63939FD4E8DBF /* Build configuration list for PBXNativeTarget "MidiPanelTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7C18560A5F25A378F7AE0F00 /* Debug */,
+				15F36EC8C3732DD03A055CF3 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
