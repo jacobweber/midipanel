@@ -62,7 +62,12 @@ struct TransformDocumentationView: View {
 
     private func loadDocumentation() {
         do {
-            guard let url = Bundle.module.url(forResource: "TransformDocumentation", withExtension: "html") else {
+            #if SWIFT_PACKAGE
+            let resourceBundle = Bundle.module
+            #else
+            let resourceBundle = Bundle.main
+            #endif
+            guard let url = resourceBundle.url(forResource: "TransformDocumentation", withExtension: "html") else {
                 throw TransformDocumentationError.missingResource
             }
             html = try String(contentsOf: url, encoding: .utf8)

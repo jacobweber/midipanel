@@ -49,4 +49,8 @@ swift run                  # run from the terminal
 ./build-app.sh --native    # build for the current architecture
 ```
 
+## Xcode previews
+
+Open `MidiPanel.xcodeproj` in Xcode, then open `Sources/MidiPanel/ContentView.swift` from the project navigator and resume the canvas. The project is generated from `project.yml` with XcodeGen and enables previews for the macOS app target.
+
 Requires macOS 13 or later.

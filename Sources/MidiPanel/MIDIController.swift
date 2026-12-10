@@ -130,6 +130,13 @@ final class MIDIController: ObservableObject {
     private var sysexSources = Set<MIDIEndpointRef>()
     var onMessage: ((MIDIMessage) -> Void)?
 
+    init() {
+        client = 0
+        outputPort = 0
+        virtualSource = 0
+        devices = []
+    }
+
     init(setup: MIDIControllerSetup) {
         client = setup.client
         outputPort = setup.outputPort

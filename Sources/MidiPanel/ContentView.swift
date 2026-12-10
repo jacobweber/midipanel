@@ -344,8 +344,14 @@ final class PanelModel: ObservableObject {
     private var refreshInProgress = false
     private var pendingTuningSends: [UInt8: Task<Void, Never>] = [:]
 
-    init(midi: MIDIController) {
+    init(midi: MIDIController, isPreview: Bool = false) {
         self.midi = midi
+        if isPreview {
+            launchAtLogin = false
+            customControllers = []
+            return
+        }
+
         let loginStatus = SMAppService.mainApp.status
         launchAtLogin = loginStatus == .enabled || loginStatus == .requiresApproval
         if let data = UserDefaults.standard.data(forKey: "customControllers") {
@@ -1471,4 +1477,10 @@ private extension View {
         background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
             .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.primary.opacity(0.06), lineWidth: 1))
     }
+}
+
+#Preview {
+    ContentView()
+        .environmentObject(PanelModel(midi: MIDIController(), isPreview: true))
+        .allowsHitTesting(false)
 }
