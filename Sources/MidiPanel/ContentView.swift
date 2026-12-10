@@ -638,25 +638,22 @@ private struct ProgramNumberFrameKey: PreferenceKey {
 private struct DropdownMenuLabel: View {
     let title: String
     var expands = false
+    var width: CGFloat = 100.0
 
     var body: some View {
         HStack(spacing: 6) {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(.tertiary)
             Text(title)
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(maxWidth: expands ? .infinity : nil, alignment: .leading)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .frame(maxWidth: expands ? .infinity : .infinity, alignment: .leading)
         }
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 10)
-        .frame(maxWidth: expands ? .infinity : nil)
-        .frame(height: 30)
-        .background(Color.primary.opacity(0.045), in: Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.06), lineWidth: 1))
-        .contentShape(Capsule())
+        .frame(maxWidth: expands ? .infinity : width)
+        .contentShape(Rectangle())
         .environment(\.layoutDirection, .leftToRight)
     }
 }
@@ -802,7 +799,7 @@ struct ContentView: View {
 
     private var routing: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
+            HStack(spacing: 8) {
                 Text("INPUT").sectionCaption.frame(width: 80, alignment: .leading)
                 Spacer()
                 Menu {
@@ -828,10 +825,11 @@ struct ContentView: View {
                         }
                     }
                 } label: {
-                    DropdownMenuLabel(title: selectedInputDeviceName, expands: true)
+                    DropdownMenuLabel(title: selectedInputDeviceName, width: 120)
                 }
                 .environment(\.layoutDirection, .leftToRight)
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .accessibilityLabel("MIDI input device, \(selectedInputDeviceName)")
 
@@ -856,14 +854,15 @@ struct ContentView: View {
                         ))
                     }
                 } label: {
-                    DropdownMenuLabel(title: selectedInputChannelName)
+                    DropdownMenuLabel(title: selectedInputChannelName, width: 120)
                 }
                 .environment(\.layoutDirection, .leftToRight)
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .accessibilityLabel("MIDI input channel, \(selectedInputChannelName)")
             }
-            HStack {
+            HStack(spacing: 8) {
                 Text("OUTPUT").sectionCaption.frame(width: 80, alignment: .leading)
                 Spacer()
                 Menu {
@@ -885,10 +884,11 @@ struct ContentView: View {
                     Toggle("Send Incoming MIDI to Output", isOn: $model.forwardIncomingMIDI)
                         .help("Send incoming MIDI to the selected output. Transforms are applied first when enabled.")
                 } label: {
-                    DropdownMenuLabel(title: selectedDeviceName, expands: true)
+                    DropdownMenuLabel(title: selectedDeviceName, width: 120)
                 }
                 .environment(\.layoutDirection, .leftToRight)
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .accessibilityLabel("MIDI output device, \(selectedDeviceName)")
 
@@ -904,10 +904,11 @@ struct ContentView: View {
                         ))
                     }
                 } label: {
-                    DropdownMenuLabel(title: "Channel \(model.channel)")
+                    DropdownMenuLabel(title: "Channel \(model.channel)", width: 120)
                 }
                 .environment(\.layoutDirection, .leftToRight)
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .accessibilityLabel("MIDI output channel \(model.channel)")
             }
@@ -958,10 +959,11 @@ struct ContentView: View {
                 showingTransformDocumentation = true
             }
         } label: {
-            DropdownMenuLabel(title: model.selectedTransformName, expands: true)
+            DropdownMenuLabel(title: model.selectedTransformName, width: 248)
         }
         .environment(\.layoutDirection, .leftToRight)
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .accessibilityLabel("Transform, \(model.selectedTransformName)")
         .help(model.transformFolderError ?? "Choose an incoming MIDI transform")
@@ -996,10 +998,11 @@ struct ContentView: View {
                         )
                     }
                 } label: {
-                    DropdownMenuLabel(title: "Filter")
+                    DropdownMenuLabel(title: "Filter", width: 60)
                 }
                 .environment(\.layoutDirection, .leftToRight)
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .accessibilityLabel("Filter MIDI message types")
                 Button("Clear", action: model.clearInputMessages)
