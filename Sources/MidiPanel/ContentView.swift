@@ -20,7 +20,10 @@ final class PanelModel: ObservableObject {
         }
     }
     @Published var devices: [MIDIOutputDevice] = []
+    @Published private(set) var inputDevices: [MIDIInputDevice] = []
     @Published var selectedDevice: MIDIEndpointRef = 0
+    @Published var selectedInputDevice: MIDIEndpointRef?
+    @Published var selectedInputChannel: Int?
     @Published var forwardIncomingMIDI =
         (UserDefaults.standard.object(forKey: "forwardIncomingMIDI") as? Bool)
         ?? (UserDefaults.standard.object(forKey: "alsoSendTransformedToOutput") as? Bool)
@@ -33,6 +36,7 @@ final class PanelModel: ObservableObject {
     @Published var controllerValues = [UInt8: Double]()
     @Published private(set) var inputMessages: [MIDIMessage] = []
     @Published private(set) var hiddenMessageTypes = Set<MIDIMessageType>()
+    @Published private(set) var isInputMonitorPaused = false
     @Published private(set) var panelFocusResetID = 0
     @Published var programNumber = 1
     @Published var fineTuning = 8_192.0
@@ -94,6 +98,10 @@ final class PanelModel: ObservableObject {
         inputMessages.removeAll()
     }
 
+    func toggleInputMonitorPaused() {
+        isInputMonitorPaused.toggle()
+    }
+
     func setMessageTypeVisible(_ type: MIDIMessageType, isVisible: Bool) {
         if isVisible {
             hiddenMessageTypes.remove(type)
@@ -108,7 +116,7 @@ final class PanelModel: ObservableObject {
     }
 
     private func appendInputMessage(_ message: MIDIMessage) {
-        guard isMonitoringInput, !hiddenMessageTypes.contains(message.type) else { return }
+        guard isMonitoringInput, !isInputMonitorPaused, !hiddenMessageTypes.contains(message.type) else { return }
         inputMessages.append(message)
         if inputMessages.count > maxInputMessages {
             inputMessages.removeFirst(inputMessages.count - maxInputMessages)
@@ -356,10 +364,12 @@ final class PanelModel: ObservableObject {
                 .compactMap { MIDIMessageType(rawValue: $0) } ?? []
         )
         devices = midi.devices
+        inputDevices = midi.inputDevices
         selectedDevice = devices.first?.endpoint ?? 0
         midi.onMessage = { [weak self] message in
-            self?.forwardIncomingMessage(message)
-            self?.appendInputMessage(message)
+            guard let self, self.acceptsInput(message) else { return }
+            self.forwardIncomingMessage(message)
+            self.appendInputMessage(message)
         }
         selectedTransformPath = UserDefaults.standard.string(forKey: "selectedMIDITransform")
         refreshTransformFiles()
@@ -380,6 +390,11 @@ final class PanelModel: ObservableObject {
     }
 
     var hasSelectedDevice: Bool { devices.contains { $0.endpoint == selectedDevice } }
+    private func acceptsInput(_ message: MIDIMessage) -> Bool {
+        (selectedInputDevice == nil || selectedInputDevice == message.sourceEndpoint)
+            && (selectedInputChannel == nil || message.channel == nil || selectedInputChannel == message.channel)
+    }
+
     var canAddCustomController: Bool {
         let usedControllers = Set(customControllers.map(\.controller))
             .union([1, 7, 10, 11, 91, 93])
@@ -395,6 +410,11 @@ final class PanelModel: ObservableObject {
                 guard let self else { return }
                 self.refreshInProgress = false
                 self.midi.refreshInputSources()
+                self.inputDevices = self.midi.inputDevices
+                if let selectedInputDevice = self.selectedInputDevice,
+                   !self.inputDevices.contains(where: { $0.endpoint == selectedInputDevice }) {
+                    self.selectedInputDevice = nil
+                }
                 guard updated != self.devices else { return }
                 self.devices = updated
                 self.midi.updateDevices(updated)
@@ -775,7 +795,68 @@ struct ContentView: View {
     }
 
     private var routing: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("INPUT").sectionCaption
+                Spacer()
+                Menu {
+                    Toggle("All Inputs", isOn: Binding(
+                        get: { model.selectedInputDevice == nil },
+                        set: { isSelected in
+                            if isSelected {
+                                model.selectedInputDevice = nil
+                            }
+                        }
+                    ))
+                    if !model.inputDevices.isEmpty {
+                        Divider()
+                        ForEach(model.inputDevices) { device in
+                            Toggle(device.name, isOn: Binding(
+                                get: { model.selectedInputDevice == device.endpoint },
+                                set: { isSelected in
+                                    if isSelected {
+                                        model.selectedInputDevice = device.endpoint
+                                    }
+                                }
+                            ))
+                        }
+                    }
+                } label: {
+                    DropdownMenuLabel(title: selectedInputDeviceName, expands: true)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .accessibilityLabel("MIDI input device, \(selectedInputDeviceName)")
+
+                Menu {
+                    Toggle("All Channels", isOn: Binding(
+                        get: { model.selectedInputChannel == nil },
+                        set: { isSelected in
+                            if isSelected {
+                                model.selectedInputChannel = nil
+                            }
+                        }
+                    ))
+                    Divider()
+                    ForEach(1...16, id: \.self) { channel in
+                        Toggle("Channel \(channel)", isOn: Binding(
+                            get: { model.selectedInputChannel == channel },
+                            set: { isSelected in
+                                if isSelected {
+                                    model.selectedInputChannel = channel
+                                }
+                            }
+                        ))
+                    }
+                } label: {
+                    DropdownMenuLabel(title: selectedInputChannelName)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .accessibilityLabel("MIDI input channel, \(selectedInputChannelName)")
+            }
             HStack {
                 Text("OUTPUT").sectionCaption
                 Spacer()
@@ -885,6 +966,15 @@ struct ContentView: View {
         model.devices.first { $0.endpoint == model.selectedDevice }?.name ?? "No MIDI devices"
     }
 
+    private var selectedInputDeviceName: String {
+        guard let endpoint = model.selectedInputDevice else { return "All Inputs" }
+        return model.inputDevices.first { $0.endpoint == endpoint }?.name ?? "All Inputs"
+    }
+
+    private var selectedInputChannelName: String {
+        model.selectedInputChannel.map { "Channel \($0)" } ?? "All Channels"
+    }
+
     private var messageMonitorSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -912,6 +1002,11 @@ struct ContentView: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Color.accentColor)
                     .disabled(model.inputMessages.isEmpty)
+                Button(model.isInputMonitorPaused ? "Resume" : "Pause", action: model.toggleInputMonitorPaused)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel(model.isInputMonitorPaused ? "Resume MIDI monitor" : "Pause MIDI monitor")
             }
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: true) {

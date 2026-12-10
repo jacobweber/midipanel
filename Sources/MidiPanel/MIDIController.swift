@@ -8,6 +8,13 @@ struct MIDIOutputDevice: Identifiable, Hashable, Sendable {
     var id: MIDIEndpointRef { endpoint }
 }
 
+struct MIDIInputDevice: Identifiable, Hashable, Sendable {
+    let endpoint: MIDIEndpointRef
+    let name: String
+
+    var id: MIDIEndpointRef { endpoint }
+}
+
 struct MIDIControllerSetup: Sendable {
     let client: MIDIClientRef
     let outputPort: MIDIPortRef
@@ -50,7 +57,9 @@ enum MIDIMessageType: String, CaseIterable, Identifiable {
 struct MIDIMessage: Identifiable {
     let id = UUID()
     let receivedAt: Date
+    let sourceEndpoint: MIDIEndpointRef
     let source: String
+    let channel: Int?
     let type: MIDIMessageType
     let summary: String
     let bytes: String
@@ -109,6 +118,7 @@ enum MIDIControllerFactory {
 @MainActor
 final class MIDIController: ObservableObject {
     @Published private(set) var devices: [MIDIOutputDevice]
+    @Published private(set) var inputDevices: [MIDIInputDevice] = []
 
     private var client: MIDIClientRef
     private var outputPort: MIDIPortRef
@@ -152,12 +162,13 @@ final class MIDIController: ObservableObject {
         guard inputPort != 0 else { return }
         let count = MIDIGetNumberOfSources()
         var currentSources = Set<MIDIEndpointRef>()
+        var foundInputDevices: [MIDIInputDevice] = []
 
         for index in 0..<count {
             let source = MIDIGetSource(index)
             guard source != 0 else { continue }
             currentSources.insert(source)
-            guard source != virtualSource, !connectedSources.contains(source) else { continue }
+            guard source != virtualSource else { continue }
 
             var name: Unmanaged<CFString>?
             let nameStatus = MIDIObjectGetStringProperty(source, kMIDIPropertyDisplayName, &name)
@@ -167,6 +178,9 @@ final class MIDIController: ObservableObject {
             } else {
                 sourceName = "MIDI Input \(index + 1)"
             }
+            foundInputDevices.append(MIDIInputDevice(endpoint: source, name: sourceName))
+            guard !connectedSources.contains(source) else { continue }
+
             let sourceReference = UnsafeMutableRawPointer(bitPattern: UInt(source))
             let status = MIDIPortConnectSource(inputPort, source, sourceReference)
             if status == noErr {
@@ -176,6 +190,7 @@ final class MIDIController: ObservableObject {
                 NSLog("MidiPanel: unable to connect MIDI source %@ (%d)", sourceName, status)
             }
         }
+        inputDevices = foundInputDevices
 
         for source in connectedSources.subtracting(currentSources) {
             let status = MIDIPortDisconnectSource(inputPort, source)
@@ -201,7 +216,11 @@ final class MIDIController: ObservableObject {
         func record(_ type: MIDIMessageType, _ summary: String, _ rawBytes: [UInt8]) {
             onMessage?(MIDIMessage(
                 receivedAt: receivedAt,
+                sourceEndpoint: source,
                 source: sourceName,
+                channel: rawBytes.first.flatMap { status in
+                    status < 0xF0 ? Int(status & 0x0F) + 1 : nil
+                },
                 type: type,
                 summary: summary,
                 bytes: rawBytes.map { String(format: "%02X", $0) }.joined(separator: " ")
